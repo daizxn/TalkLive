@@ -1,0 +1,269 @@
+# TalkLive · 基于 RAG 的网页端数字人文档咨询系统
+
+TalkLive 面向**文档咨询**场景：上传私有文档后，用户用自然语言提问，系统先做向量检索、再把召回片段与问题一起交给大模型生成**有据可依**的回答；回答经 TTS 合成语音后驱动数字人实时唇形播报，通过 WebRTC 低延迟推流到网页，同时支持**字幕同步、待机动作、播报打断**，并配套**知识库管理**与**问答日志**。
+
+> 这是一个可直接运行的工程骨架：默认配置下**不依赖任何外部 API Key** 即可跑通「导入 → 检索 → 问答 → 合成 → 唇形播报 → 字幕 → 打断 → 日志」全链路；接入真实大模型 / 真实 TTS / 真实唇形模型只需修改配置或实现对应适配器。
+
+---
+
+## 核心流程
+
+```mermaid
+flowchart LR
+    subgraph KB[知识库构建]
+        A[上传文档<br/>TXT/MD/PDF/DOCX] --> B[文本抽取]
+        B --> C[递归切分<br/>chunk + overlap]
+        C --> D[向量化<br/>Embedding]
+        D --> E[(向量索引<br/>SQLite + 内存矩阵)]
+    end
+    subgraph QA[RAG 问答]
+        Q[用户问题] --> QE[问题向量化] --> S[相似度检索 Top-K]
+        E --> S
+        S --> P[提示词构造<br/>系统约束 + 参考资料 + 问题]
+        P --> L[大模型生成回答 + 引用编号]
+        L --> G[保存问答日志]
+    end
+    subgraph RT[数字人播报]
+        G --> T[TTS 合成<br/>音频 + 字幕时间轴]
+        T --> AV[数字人渲染<br/>口型由音频 RMS 驱动 / 待机动作]
+        T --> AU[音频轨道 48kHz]
+        AV --> W[WebRTC 音视频推流]
+        AU --> W
+        W --> WEB[浏览器 video 播放]
+        T -. 字幕/状态事件 .-> WS[WebSocket 控制通道]
+        WS --> SUB[字幕同步 / 状态 / 打断]
+    end
+```
+
+## 功能清单
+
+| 需求 | 实现 | 位置 |
+| --- | --- | --- |
+| 私有文档导入 | TXT / Markdown / PDF / DOCX 解析，内容去重 | `backend/app/rag/loaders.py`、`backend/app/api/kb.py` |
+| 文本切分 | 按段落/句子/标点递归切分，支持重叠窗口 | `backend/app/rag/splitter.py` |
+| 向量化 | 离线哈希向量（默认）/ OpenAI 兼容 Embedding | `backend/app/rag/embeddings.py` |
+| 相似度检索 | 余弦相似度 Top-K，支持阈值，可替换向量库 | `backend/app/rag/vector_store.py` |
+| 提示词构造 | 系统约束 + `<doc>` 编号资料 + 问题，强制引用与拒答 | `backend/app/rag/prompt.py` |
+| 大模型生成 | OpenAI 兼容 Chat Completions / 离线抽取式兜底 | `backend/app/rag/llm.py`、`backend/app/services/qa.py` |
+| TTS 合成 | placeholder 占位音 / edge-tts / OpenAI 兼容语音接口 | `backend/app/speech/tts.py` |
+| 数字人唇形播报 | Pillow 实时渲染占位数字人，口型由音频 RMS 驱动 | `backend/app/avatar/renderer.py`、`backend/app/speech/session.py` |
+| WebRTC 低延迟推流 | aiortc 推音频/视频轨道，WebSocket 做信令 | `backend/app/rtc/tracks.py`、`backend/app/api/rtc.py` |
+| 字幕同步 | 按音频播放进度逐句推送字幕事件 | `backend/app/speech/session.py` |
+| 待机动作 | 待机呼吸/头部微动/眨眼动画 | `backend/app/avatar/renderer.py` |
+| 播报打断 | `interrupt` 指令取消任务、立即静音、回到待机 | `backend/app/speech/session.py`、`frontend/src/pages/ChatPage.tsx` |
+| 知识库管理 | 上传、列表、分段查看、重建索引、删除、检索测试 | `frontend/src/pages/KnowledgeBasePage.tsx` |
+| 问答日志 | 问题/回答/召回来源/耗时/模型记录与检索 | `backend/app/api/logs.py`、`frontend/src/pages/LogsPage.tsx` |
+
+## 技术栈
+
+- **后端**：Python 3.12 · FastAPI · SQLAlchemy(SQLite) · NumPy · Pillow · aiortc + PyAV · httpx
+- **前端**：React 18 · TypeScript · Vite · 原生 WebRTC / WebSocket / Fetch
+- **模型接入**：任何 OpenAI 兼容协议的 LLM / Embedding / TTS（DeepSeek、通义千问、Ollama 等）；edge-tts 在线语音
+
+## 目录结构
+
+```text
+TalkLive/
+├── backend/
+│   ├── app/
+│   │   ├── main.py                # FastAPI 入口、CORS、生命周期
+│   │   ├── config.py              # 环境变量配置
+│   │   ├── db.py / models.py      # SQLite + ORM（文档/分段/日志）
+│   │   ├── schemas.py             # Pydantic 请求响应模型
+│   │   ├── api/                   # REST + WebSocket 路由
+│   │   │   ├── kb.py              # 知识库：上传/列表/详情/删除/重建/检索
+│   │   │   ├── chat.py            # RAG 问答
+│   │   │   ├── logs.py            # 问答日志
+│   │   │   └── rtc.py             # WebRTC 信令 + 播报控制
+│   │   ├── rag/                   # 加载、切分、向量化、向量库、提示词、LLM
+│   │   ├── services/              # 索引构建与问答编排
+│   │   ├── speech/                # TTS、字幕时间轴、播报状态机
+│   │   ├── avatar/                # 数字人渲染器（可替换）
+│   │   └── rtc/                   # aiortc 音视频轨道
+│   ├── tests/                     # pytest 单元 + API 端到端测试
+│   ├── scripts/rtc_smoke.py       # WebRTC 端到端冒烟脚本（信令/收帧/字幕/打断）
+│   └── pyproject.toml
+├── frontend/
+│   └── src/
+│       ├── App.tsx                # 顶栏、导航、全局状态
+│       ├── pages/                 # 数字人问答 / 知识库管理 / 问答日志
+│       ├── hooks/useDigitalHuman.ts  # WebRTC 连接与播报状态
+│       ├── lib/                   # API 封装、WebRTC 客户端
+│       └── styles.css
+├── samples/                       # 示例文档（可直接上传体验）
+├── docs/architecture.md           # 架构与设计说明
+├── .env.example
+└── Makefile
+```
+
+## 快速开始
+
+环境要求：Python ≥ 3.10（推荐 3.12）、Node.js ≥ 18、npm。
+
+### 1. 启动后端
+
+```bash
+cd backend
+uv venv --python 3.12 .venv
+source .venv/bin/activate
+uv pip install -e ".[dev]"
+uvicorn app.main:app --reload --port 8000
+```
+
+> 也可以使用 `pip install -e ".[dev]"`。首次启动会在 `backend/data/` 创建 SQLite 数据库。
+> 接口文档：<http://localhost:8000/docs>
+
+### 2. 启动前端
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+打开 <http://localhost:5173>（Vite 已把 `/api` 与 `/ws` 代理到 `http://localhost:8000`）。
+
+### 3. 体验完整流程
+
+1. 进入 **知识库管理**，上传 `samples/星云智能客服产品手册.md`（可拖拽），等待状态变为「已入库」；可在「检索测试」中验证召回效果。
+2. 进入 **数字人问答**，点击舞台上的「连接数字人」，等待状态变为「待机中」。
+3. 输入问题（或点击推荐问题），例如「标准版退款需要多久到账？」。
+4. 观察回答逐字来源引用、数字人口型播报、底部字幕同步；播报过程中点击「打断播报」立即停止，或直接发送新问题触发打断。
+5. 进入 **问答日志** 查看每次问答的召回来源、耗时与模型。
+
+### 4. 接入真实大模型与语音（可选）
+
+```bash
+cp .env.example backend/.env
+```
+
+编辑 `backend/.env`，例如接入 DeepSeek + edge-tts：
+
+```dotenv
+LLM_PROVIDER=openai
+LLM_BASE_URL=https://api.deepseek.com/v1
+LLM_API_KEY=sk-xxx
+LLM_MODEL=deepseek-chat
+
+EMBEDDING_PROVIDER=openai
+EMBEDDING_BASE_URL=https://api.openai.com/v1
+EMBEDDING_API_KEY=sk-xxx
+EMBEDDING_MODEL=text-embedding-3-small
+
+TTS_PROVIDER=edge
+TTS_VOICE=zh-CN-XiaoxiaoNeural
+```
+
+重启后端即可。**注意**：切换 Embedding 模型后向量维度可能变化，需要到「知识库管理」对已有文档点击「重建索引」。
+
+### 5. 生产构建（单端口部署）
+
+```bash
+cd frontend && npm run build        # 产物在 frontend/dist
+cd ../backend && uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+后端检测到 `frontend/dist` 后会自动托管前端静态资源，直接访问 `http://localhost:8000`。
+
+也可以使用 `Makefile`：`make backend-install`、`make backend-dev`、`make frontend-install`、`make frontend-dev`、`make test`、`make build`。
+
+## 三档运行模式
+
+| 模式 | Embedding | LLM | TTS | 数字人 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| 离线演示（默认） | `hashing` | `extractive` | `placeholder` | 占位渲染器 | 零 API Key 跑通全链路；抽取式回答质量有限，占位音为提示音 |
+| 联网增强 | `openai` | `openai` | `edge` / `openai` | 占位渲染器 | 真实语义检索 + 大模型生成 + 自然人声唇形 |
+| 生产扩展 | 自研/商用 Embedding | 自研/商用 LLM | 商用 TTS | 接入 MuseTalk / Wav2Lip 等 | 实现对应适配器接口即可替换 |
+
+## 主要配置项
+
+完整列表见 [.env.example](.env.example)。
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `CHUNK_SIZE` / `CHUNK_OVERLAP` | `500` / `80` | 切分长度与重叠字符数 |
+| `RETRIEVAL_TOP_K` / `RETRIEVAL_MIN_SCORE` | `5` / `0.0` | 召回数量与相似度阈值 |
+| `EMBEDDING_PROVIDER` | `hashing` | `hashing` 或 `openai` |
+| `LLM_PROVIDER` | `extractive` | `extractive` 或 `openai` |
+| `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | — | OpenAI 兼容接口配置 |
+| `TTS_PROVIDER` | `placeholder` | `placeholder`、`edge` 或 `openai` |
+| `TTS_VOICE` / `TTS_RATE` | `zh-CN-XiaoxiaoNeural` / `+0%` | 音色与语速 |
+| `AVATAR_WIDTH` / `AVATAR_HEIGHT` / `AVATAR_FPS` | `640` / `480` / `25` | 数字人视频参数 |
+| `TALKLIVE_DATA_DIR` | `backend/data` | 数据目录（数据库） |
+
+## 主要 API
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `GET` | `/api/health` | 服务状态与当前模型/TTS 配置 |
+| `POST` | `/api/kb/documents` | 上传文档（multipart `file`），同步完成切分、向量化、入库 |
+| `GET` | `/api/kb/documents` | 文档列表 |
+| `GET` | `/api/kb/documents/{id}` | 文档详情（含分段内容） |
+| `DELETE` | `/api/kb/documents/{id}` | 删除文档及其向量 |
+| `POST` | `/api/kb/documents/{id}/reindex` | 按当前配置重建索引 |
+| `POST` | `/api/kb/search` | 检索测试 `{query, top_k?}` |
+| `POST` | `/api/chat/ask` | RAG 问答 `{question, session_id?, top_k?}` → `{log_id, answer, sources, latency_ms, model}` |
+| `GET` | `/api/logs` | 问答日志分页/关键词搜索 `?page&page_size&q` |
+| `GET` / `DELETE` | `/api/logs/{id}` | 日志详情 / 删除日志 |
+| `WS` | `/ws/rtc/{session_id}` | WebRTC 信令 + 播报控制 + 字幕/状态推送 |
+
+### WebRTC 信令与控制协议（JSON）
+
+客户端 → 服务端：
+
+| 消息 | 说明 |
+| --- | --- |
+| `{"type":"offer","sdp":"..."}` | SDP Offer（客户端创建 video/audio recvonly 收发器） |
+| `{"type":"ice","candidate":{...}}` | 客户端 ICE 候选 |
+| `{"type":"speak","turn_id":"t1","text":"...","log_id":1}` | 请求数字人播报回答文本 |
+| `{"type":"interrupt","reason":"user"}` | 打断当前播报（合成中或播报中均可） |
+| `{"type":"ping"}` | 心跳 |
+
+服务端 → 客户端：
+
+| 消息 | 说明 |
+| --- | --- |
+| `{"type":"answer","sdp":"..."}` / `{"type":"ice","candidate":{...}}` | 信令应答 |
+| `{"type":"connection","state":"connected"}` | WebRTC 连接状态 |
+| `{"type":"state","state":"preparing\|speaking\|idle","turn_id":...,"duration_ms":...,"segments":[...]}` | 播报状态变化；`speaking` 事件附带完整字幕时间轴 |
+| `{"type":"subtitle","turn_id":...,"index":0,"text":"...","start_ms":0,"end_ms":1200}` | 与音频播放进度同步的字幕片段 |
+| `{"type":"speaking_end","turn_id":...,"reason":"completed"}` | 正常播报结束 |
+| `{"type":"interrupted","turn_id":...,"reason":"user"}` | 播报被打断 |
+| `{"type":"error","message":"..."}` | 错误信息 |
+
+## 扩展指南
+
+| 扩展点 | 接口 | 位置 | 替换方式 |
+| --- | --- | --- | --- |
+| 向量化 | `Embedder.embed_documents / embed_query` | `app/rag/embeddings.py` | 新增类并在 `create_embedder` 注册 |
+| 向量库 | `VectorStore.add / remove_document / search / load` | `app/rag/vector_store.py` | 替换为 Chroma / FAISS / Milvus 实现 |
+| 大模型 | `LLM.generate(messages)` | `app/rag/llm.py` | 新增类并在 `create_llm` 注册 |
+| 语音合成 | `TTSProvider.synthesize(text) -> AudioClip` | `app/speech/tts.py` | 新增类并在 `create_tts` 注册，返回 48kHz PCM 与字幕时间轴 |
+| 数字人 | `AvatarRenderer.render(state) -> ndarray` | `app/avatar/renderer.py` | 接入 MuseTalk / Wav2Lip / Live2D，输入口型强度输出 RGB 帧 |
+
+## 测试
+
+```bash
+cd backend
+.venv/bin/python -m pytest -q
+```
+
+覆盖：切分器、哈希向量、向量检索、提示词构造、字幕时间轴、占位 TTS、播报/打断状态机、占位渲染器、REST API 全流程。
+
+WebRTC 端到端冒烟测试（先启动后端，验证 ICE 建连、音视频收帧、字幕、完整播报与打断）：
+
+```bash
+cd backend
+.venv/bin/python scripts/rtc_smoke.py
+# 期望输出：RTC smoke OK | frames={'audio': ..., 'video': ...} | subtitles=... | turns=2 (completed + interrupted)
+```
+
+## 已知限制与后续路线
+
+- 默认的占位 TTS 与占位数字人仅用于离线跑通链路，接入真实模型后可获得自然语音与真实唇形。
+- 文档索引在请求内同步完成；大文件可改为后台任务队列（如 Celery / ARQ）并轮询状态。
+- 向量索引为进程内内存矩阵，适合中小知识库；更大规模建议接入 Chroma / Milvus，并增加 BM25 混合检索与重排。
+- 目前为单机原型，未包含用户鉴权与多租户隔离。
+- 可进一步实现流式 LLM 输出 + 分句 TTS 合成，降低首包播报延迟。
+
+更详细的设计说明见 [docs/architecture.md](docs/architecture.md)。
