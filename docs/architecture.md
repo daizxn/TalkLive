@@ -25,7 +25,8 @@
 │ services/ingest.py（索引构建）│   │ services/qa.py（RAG编排）│   │
 │ services/qa.py   （向量检索） │   │  rag/prompt.py + llm.py │   │
 │ rag/loaders · splitter ·      │   └────────────────────────┘   │
-│ embeddings · vector_store     │                                │
+│ embeddings · vector_store ·   │                                │
+│ retriever · reranker · schemas│                                │
 └───────┬───────────────────────┘                                │
         │ SQLAlchemy + SQLite（documents / chunks / qa_logs）     │
         │                                                        │
@@ -45,7 +46,9 @@
 | `chunks` | `id, document_id, chunk_index, content, char_count, embedding(BLOB), meta` | `embedding` 为 float32 归一化向量字节；文档删除时级联删除 |
 | `qa_logs` | `id, session_id, question, answer, model, sources(JSON), retrieved_count, latency_ms, error, created_at` | `sources` 保存召回片段与相似度，支持日志回看与评估 |
 
-**向量存储**：`VectorStore` 基于 Chroma `PersistentClient` 持久化集合（默认目录 `TALKLIVE_DATA_DIR/chroma`，集合 `talklive_chunks`，距离度量 `cosine`）。Chroma 文档 ID 为 `str(chunk.id)`，`document` 保存分块原文，`metadata` 保存 `chunk_id / document_id / chunk_index / source / document_title / content_type / embedder`；`chunks.embedding` 仍保留用于启动同步与重建索引。启动时 `load_index_from_db` 仅补齐 Chroma 缺失的 ID 并清理陈旧 ID；切换 Embedding 模型或维度后会跳过不匹配的向量并给出告警，需对文档执行「重建索引」。
+**向量存储**：`VectorStore` 基于 Chroma `PersistentClient` 持久化集合（默认目录 `TALKLIVE_DATA_DIR/chroma`，集合 `talklive_chunks`，距离度量 `cosine`）。Chroma 文档 ID 为 `str(chunk.id)`，`document` 保存分块原文，`metadata` 保存 `chunk_id / document_id / chunk_index / source / document_title / content_type / embedder`；`chunks.embedding` 仍保留用于启动同步与重建索引。启动时 `load_index_from_db` 仅补齐 Chroma 缺失的 ID 并清理陈旧 ID；切换 Embedding 模型或维度后会跳过不匹配的向量并给出告警，需对文档执行「重建索引」。`VectorStore.version` 在每次写入/删除/清空/同步后递增。
+
+**混合检索与精排**：`HybridRetriever` 分别执行 Dense（Chroma，BGE-M3 查询向量，默认 Top 20，可配置余弦相似度阈值 `RETRIEVAL_MIN_SCORE`）与 BM25（jieba + 型号编号正则分词，默认 Top 20）召回，使用 RRF（`rrf_k=60`）按排名融合去重（默认取 Top 20），再交给 `Reranker`（BGE-Reranker-v2-m3，默认精排输出 3~5 条）。`RetrievedDocument` 为不可变统一结果对象，携带 `dense_score / bm25_score / rrf_score / rerank_score` 与 `sources`。`rerank_score` 是原始相关性分，不是概率。BM25 索引在进程内按 `VectorStore.version` 惰性构建/自动重建；Reranker 模型懒加载单例，加载或推理失败时自动降级返回 RRF 顺序并告警。
 
 ## 4. RAG 流程
 
@@ -55,13 +58,20 @@ sequenceDiagram
     participant API as FastAPI
     participant E as Embedder
     participant V as VectorStore
+    participant R as HybridRetriever+BM25
+    participant RR as Reranker
     participant L as LLM
     participant DB as SQLite
     U->>API: POST /api/chat/ask {question, session_id}
-    API->>E: embed_query(question)
-    E-->>API: 查询向量
-    API->>V: search(top_k, min_score)
-    V-->>API: [(chunk_id, score)]
+    API->>R: retrieve(question, top_k)
+    R->>E: embed_query(question)
+    E-->>R: 查询向量
+    R->>V: query(top_k=dense_top_k, min_score)
+    V-->>R: Dense RetrievedDocument 列表
+    R->>R: BM25 召回 top_k + RRF 融合
+    R->>RR: rerank(query, fused, top_k)
+    RR-->>R: rerank_score 降序 Top-K
+    R-->>API: list[RetrievedDocument]
     API->>DB: 读取分段与文档标题
     API->>L: chat(messages = system + 参考资料 + 问题)
     L-->>API: 回答文本（带 [1][2] 引用）
@@ -118,6 +128,8 @@ stateDiagram-v2
 | --- | --- | --- |
 | 向量存储 | Chroma PersistentClient（本地持久化）+ SQLite 元数据 | 无需独立服务，支持持久化、metadata 过滤与批量删除 |
 | 默认 Embedding | 本地 BGE-M3（可回退 hashing 离线哈希） | 真实语义检索；hashing 仅作离线兜底 |
+| 混合召回 | Dense + BM25（jieba/编号正则），RRF 融合 | 语义改写与专有名词/编号互补；RRF 只比较排名避免跨算法分值不可比 |
+| 精排 | 本地 BGE-Reranker-v2-m3（异常降级 RRF） | 交叉编码器提升 Top-K 精度；降级保证模型不可用时检索仍可用 |
 | 默认 LLM | 抽取式拼接 | 无 Key 时仍可验证检索、引用与播报链路 |
 | 默认 TTS | 占位提示音 | 离线可验证字幕/口型/打断时序；`edge` 一行配置即可换真人声 |
 | 数字人 | Pillow 实时绘制占位形象 | 无 GPU/大模型依赖；`AvatarRenderer` 接口可平滑替换为 MuseTalk/Wav2Lip |
@@ -128,7 +140,7 @@ stateDiagram-v2
 
 1. **真实唇形模型**：在 `avatar/` 下新增 `MuseTalkRenderer`（或远程调用推理服务），输入口型驱动帧/音频特征并输出 RGB 帧。
 2. **流式生成与分句播报**：LLM 流式输出后按句切分，逐句 TTS 并追加到播报队列，缩短首句等待时间。
-3. **混合检索与重排**：BM25 + 向量召回，Cross-Encoder 重排，提高专业术语场景的召回质量。
+3. **检索优化演进**：已实现 Dense + BM25 + RRF + BGE-Reranker-v2-m3；后续可补充阈值调优、多路召回权重与评估集回归。
 4. **后台索引任务与进度**：引入任务队列，前端轮询文档状态。
 5. **多租户与鉴权**：用户体系、知识库隔离、接口鉴权与审计。
 6. **质量评估**：基于 `qa_logs` 统计召回命中率、拒答率、引用覆盖率与平均响应耗时。

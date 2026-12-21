@@ -47,9 +47,24 @@ class Settings:
     chunk_overlap: int = 80
     max_upload_mb: int = 20
 
-    # ---- 检索 ----
-    top_k: int = 5
+    # ---- 检索（Top-K 与阈值配置化）----
+    top_k: int = 5  # 兼容旧配置的默认返回条数；第三阶段最终条数使用 rerank_top_k
+    # Dense 余弦相似度阈值（cosine: score = 1 - distance），仅作用于 Dense 召回阶段（RRF 之前）
     min_score: float = 0.0
+    dense_top_k: int = 20
+    bm25_top_k: int = 20
+    fusion_top_k: int = 20
+    rerank_top_k: int = 5
+    rrf_k: int = 60
+
+    # ---- Reranker（本地 BGE-Reranker-v2-m3 精排）----
+    reranker_enabled: bool = True
+    reranker_model: str = "BAAI/bge-reranker-v2-m3"
+    reranker_device: str = "auto"  # auto / cpu / cuda / cuda:0
+    reranker_batch_size: int = 16
+    reranker_max_length: int = 512
+    reranker_use_fp16: bool = True  # 仅 CUDA 生效，CPU 自动关闭
+    reranker_cache_dir: str = ""  # 模型缓存目录，留空使用 HF 默认缓存
 
     # ---- 向量存储（Chroma 持久化）----
     # 留空时使用 data_dir / "chroma"
@@ -125,6 +140,18 @@ def get_settings() -> Settings:
         max_upload_mb=_int("MAX_UPLOAD_MB", 20),
         top_k=max(_int("RETRIEVAL_TOP_K", 5), 1),
         min_score=_float("RETRIEVAL_MIN_SCORE", 0.0),
+        dense_top_k=max(_int("RETRIEVAL_DENSE_TOP_K", _int("DENSE_TOP_K", 20)), 1),
+        bm25_top_k=max(_int("RETRIEVAL_BM25_TOP_K", _int("BM25_TOP_K", 20)), 1),
+        fusion_top_k=max(_int("RETRIEVAL_FUSION_TOP_K", _int("FUSION_TOP_K", 20)), 1),
+        rerank_top_k=max(_int("RETRIEVAL_RERANK_TOP_K", _int("RERANK_TOP_K", 5)), 1),
+        rrf_k=max(_int("RRF_K", 60), 1),
+        reranker_enabled=_bool("RERANKER_ENABLED", True),
+        reranker_model=_str("RERANKER_MODEL", "BAAI/bge-reranker-v2-m3"),
+        reranker_device=_str("RERANKER_DEVICE", "auto").lower(),
+        reranker_batch_size=max(_int("RERANKER_BATCH_SIZE", 16), 1),
+        reranker_max_length=max(_int("RERANKER_MAX_LENGTH", 512), 16),
+        reranker_use_fp16=_bool("RERANKER_USE_FP16", True),
+        reranker_cache_dir=_str("RERANKER_CACHE_DIR", ""),
         chroma_persist_dir=_str("CHROMA_PERSIST_DIR", ""),
         chroma_collection=_str("CHROMA_COLLECTION_NAME", "talklive_chunks"),
         chroma_distance=_str("CHROMA_DISTANCE", "cosine").lower(),

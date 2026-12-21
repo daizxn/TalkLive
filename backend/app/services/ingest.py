@@ -14,6 +14,7 @@ from ..config import get_settings
 from ..models import Chunk, Document
 from ..rag.embeddings import get_embedder
 from ..rag.loaders import EmptyDocumentError, UnsupportedFileError, load_document
+from ..rag.retriever import get_retriever
 from ..rag.splitter import split_text
 from ..rag.types import RetrievedChunk
 from ..rag.vector_store import VectorRecord, vector_store
@@ -246,16 +247,17 @@ def search_chunks(
     top_k: int | None = None,
     min_score: float | None = None,
 ) -> list[RetrievedChunk]:
-    """向量相似度检索，返回带文档信息的召回片段。"""
+    """混合检索（Dense + BM25 → RRF → Reranker），返回带文档信息的召回片段。"""
     cfg = get_settings()
     query = (query or "").strip()
     if not query or len(vector_store) == 0:
         return []
 
-    k = top_k or cfg.top_k
-    threshold = cfg.min_score if min_score is None else min_score
-    qvec = get_embedder().embed_query(query)
-    hits = vector_store.query(qvec, top_k=k, min_score=threshold)
+    hits = get_retriever().retrieve(
+        query,
+        top_k=top_k or cfg.rerank_top_k,
+        min_score=min_score,
+    )
     if not hits:
         return []
 
@@ -265,12 +267,19 @@ def search_chunks(
         try:
             chunk_id = int(hit.id)
         except ValueError:
-            logger.warning("向量结果 ID 非整数，已跳过：%s", hit.id)
+            logger.warning("检索结果 ID 非整数，已跳过：%s", hit.id)
             continue
         if chunk_id in score_map:
             continue
         hit_ids.append(chunk_id)
-        score_map[chunk_id] = hit.score
+        # 展示分优先使用 Dense 余弦相似度（0~1），缺失时退回 RRF 等融合分；
+        # rerank_score 仅为原始排序分值，不作为“相似度”展示。
+        if hit.dense_score is not None:
+            score_map[chunk_id] = float(hit.dense_score)
+        elif hit.rrf_score is not None:
+            score_map[chunk_id] = float(hit.rrf_score)
+        else:
+            score_map[chunk_id] = float(hit.bm25_score or 0.0)
 
     chunk_rows = {
         c.id: c for c in db.scalars(select(Chunk).where(Chunk.id.in_(hit_ids))).all()

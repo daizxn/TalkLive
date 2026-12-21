@@ -2,7 +2,8 @@
 
 封装 Chroma PersistentClient 与 Collection，提供：
 - ``upsert`` / ``add``：批量写入或更新向量（稳定 ID：``str(chunk_id)``）
-- ``query``：向量相似度检索，返回统一结构 ``VectorHit``（文本、元数据、距离、相似度）
+- ``query``：向量相似度检索，返回统一结构 ``RetrievedDocument``（文本、元数据、dense_score、distance）
+- ``list_documents``：导出集合内全部文档，供 BM25 等派生索引构建/同步
 - ``search``：兼容第一阶段的内存矩阵接口，返回 ``[(chunk_id, score)]``
 - ``delete_ids`` / ``delete_by_metadata`` / ``remove_document`` / ``remove_chunk``：清理向量
 - ``load``：全量替换；``sync``：按 SQLite 数据增量同步并清理陈旧向量
@@ -28,6 +29,7 @@ from typing import Any
 import numpy as np
 
 from ..config import get_settings
+from .schemas import RetrievedDocument
 
 logger = logging.getLogger(__name__)
 
@@ -50,29 +52,20 @@ class VectorRecord:
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
-@dataclass
-class VectorHit:
-    """统一查询结果：文本内容、元数据、距离与相似度分数。"""
+# 兼容别名：第二阶段调用方可能仍引用 VectorHit；现在统一返回 RetrievedDocument
+VectorHit = RetrievedDocument
 
-    id: str
-    document: str
-    metadata: dict[str, Any]
-    distance: float
-    score: float
 
-    @property
-    def document_id(self) -> int | None:
-        try:
-            return int(self.metadata.get("document_id"))
-        except (TypeError, ValueError):
-            return None
-
-    @property
-    def chunk_index(self) -> int | None:
-        try:
-            return int(self.metadata.get("chunk_index"))
-        except (TypeError, ValueError):
-            return None
+def normalize_where(where: dict[str, Any] | None) -> dict[str, Any] | None:
+    """规范化 metadata 过滤条件：空条件返回 None，多字段等值条件转换为 $and。"""
+    if not where:
+        return None
+    if not isinstance(where, dict):
+        raise VectorStoreError("where 过滤条件必须为字典")
+    if len(where) <= 1:
+        return where
+    # Chroma 1.x 顶层仅支持单个操作符；多字段等值过滤转换为 $and
+    return {"$and": [{key: value} for key, value in where.items()]}
 
 
 # ---------------------------------------------------------------------------
@@ -164,6 +157,7 @@ class VectorStore:
         self._client = client
         self._collection: Any | None = None
         self._dim = 0
+        self._version = 0
         self._lock = threading.RLock()
 
     # ------------------------------------------------------------------
@@ -239,6 +233,16 @@ class VectorStore:
                 return 0
             return self._resolve_collection_dim(collection)
 
+    @property
+    def version(self) -> int:
+        """集合变更版本号：写入/删除/清空/同步后递增，用于 BM25 等派生索引感知同步。"""
+        with self._lock:
+            return self._version
+
+    def _bump_version(self) -> None:
+        with self._lock:
+            self._version += 1
+
     def count(self) -> int:
         with self._lock:
             collection = self._get_collection(create=False)
@@ -252,6 +256,54 @@ class VectorStore:
 
     def __len__(self) -> int:
         return self.count()
+
+    def list_documents(self) -> list[RetrievedDocument]:
+        """导出集合内全部文档（content + metadata），用于 BM25 索引构建/重建。"""
+        with self._lock:
+            collection = self._get_collection(create=False)
+            if collection is None:
+                return []
+            try:
+                total = int(collection.count())
+                if total == 0:
+                    return []
+                documents: list[RetrievedDocument] = []
+                offset = 0
+                batch = _DELETE_BATCH_SIZE
+                while offset < total:
+                    result = collection.get(
+                        limit=min(batch, total - offset),
+                        offset=offset,
+                        include=["documents", "metadatas"],
+                    )
+                    ids = result.get("ids") or []
+                    if not ids:
+                        break
+                    raw_docs = result.get("documents") or []
+                    raw_metas = result.get("metadatas") or []
+                    for idx, raw_id in enumerate(ids):
+                        content = (
+                            raw_docs[idx]
+                            if idx < len(raw_docs) and raw_docs[idx] is not None
+                            else ""
+                        )
+                        metadata = (
+                            dict(raw_metas[idx])
+                            if idx < len(raw_metas) and raw_metas[idx]
+                            else {}
+                        )
+                        documents.append(
+                            RetrievedDocument(
+                                id=str(raw_id),
+                                content=str(content),
+                                metadata=metadata,
+                            )
+                        )
+                    offset += len(ids)
+                return documents
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("Chroma 导出文档失败：%s", self.collection_name)
+                raise VectorStoreError(f"导出向量文档失败：{exc}") from exc
 
     # ------------------------------------------------------------------
     # 写入 / 更新
@@ -368,6 +420,7 @@ class VectorStore:
                 raise VectorStoreError(f"向量写入失败：{exc}") from exc
 
             self._dim = batch_dim
+            self._bump_version()
             logger.info(
                 "Chroma 写入/更新 %d 条向量（collection=%s）",
                 len(records),
@@ -382,17 +435,6 @@ class VectorStore:
     # ------------------------------------------------------------------
     # 查询
     # ------------------------------------------------------------------
-    @staticmethod
-    def _normalize_where(where: dict[str, Any] | None) -> dict[str, Any] | None:
-        if not where:
-            return None
-        if not isinstance(where, dict):
-            raise VectorStoreError("where 过滤条件必须为字典")
-        if len(where) <= 1:
-            return where
-        # Chroma 1.x 顶层仅支持单个操作符；多字段等值过滤转换为 $and
-        return {"$and": [{key: value} for key, value in where.items()]}
-
     def _distance_to_score(self, distance: float) -> float:
         if self.distance == "l2":
             return 1.0 / (1.0 + max(0.0, float(distance)))
@@ -405,8 +447,12 @@ class VectorStore:
         where: dict[str, Any] | None = None,
         where_document: dict[str, Any] | None = None,
         min_score: float | None = None,
-    ) -> list[VectorHit]:
-        """向量相似度查询，返回统一的 VectorHit 列表（按相似度降序）。"""
+    ) -> list[RetrievedDocument]:
+        """向量相似度查询，返回统一的 RetrievedDocument 列表（按相似度降序）。
+
+        ``dense_score`` 为相似度分值（cosine 下为 1 - distance）；``min_score`` 阈值在
+        本阶段（Dense 召回排序后）过滤，不参与后续 BM25 / RRF 分值比较。
+        """
         vector = np.asarray(query_vector, dtype=np.float32).reshape(-1)
         if vector.size == 0 or not np.all(np.isfinite(vector)):
             logger.warning("查询向量为空或包含 NaN/Inf，返回空结果")
@@ -417,8 +463,8 @@ class VectorStore:
             logger.warning("非法 top_k=%r，使用默认值 5", top_k)
             k = 5
 
-        normalized_where = self._normalize_where(where)
-        normalized_where_document = self._normalize_where(where_document)
+        normalized_where = normalize_where(where)
+        normalized_where_document = normalize_where(where_document)
 
         with self._lock:
             collection = self._get_collection(create=False)
@@ -461,7 +507,7 @@ class VectorStore:
         metadatas = (result.get("metadatas") or [[]])[0]
         distances = (result.get("distances") or [[]])[0]
 
-        hits: list[VectorHit] = []
+        hits: list[RetrievedDocument] = []
         for idx, raw_id in enumerate(ids):
             distance = distances[idx] if idx < len(distances) else None
             if distance is None:
@@ -478,12 +524,13 @@ class VectorStore:
             metadata = dict(metadatas[idx]) if idx < len(metadatas) and metadatas[idx] else {}
             content = documents[idx] if idx < len(documents) and documents[idx] is not None else ""
             hits.append(
-                VectorHit(
+                RetrievedDocument(
                     id=str(raw_id),
-                    document=str(content),
+                    content=str(content),
                     metadata=metadata,
+                    dense_score=round(score, 4),
+                    sources=("dense",),
                     distance=distance_value,
-                    score=round(score, 4),
                 )
             )
         return hits
@@ -586,6 +633,7 @@ class VectorStore:
             except Exception as exc:  # noqa: BLE001
                 logger.exception("Chroma 按 ID 删除失败（collection=%s）", self.collection_name)
                 raise VectorStoreError(f"按 ID 删除向量失败：{exc}") from exc
+            self._bump_version()
             logger.info("Chroma 按 ID 删除 %d 条向量（collection=%s）", len(existing), self.collection_name)
             return len(existing)
 
@@ -594,7 +642,7 @@ class VectorStore:
         if not where or not isinstance(where, dict):
             logger.warning("delete_by_metadata：where 条件为空或格式无效，已忽略")
             return 0
-        normalized = self._normalize_where(where)
+        normalized = normalize_where(where)
         with self._lock:
             collection = self._get_collection(create=False)
             if collection is None:
@@ -614,6 +662,7 @@ class VectorStore:
                     where,
                 )
                 raise VectorStoreError(f"按 metadata 删除向量失败：{exc}") from exc
+            self._bump_version()
             logger.info(
                 "Chroma 按 metadata 删除 %d 条向量（collection=%s，where=%s）",
                 len(ids),
@@ -645,6 +694,7 @@ class VectorStore:
                 raise VectorStoreError(f"清空向量集合失败：{exc}") from exc
             self._collection = None
             self._dim = 0
+            self._bump_version()
             logger.info("Chroma 集合 %s 已清空", self.collection_name)
 
     def load(self, entries: Iterable[VectorRecord | tuple]) -> int:
@@ -668,6 +718,7 @@ class VectorStore:
                 except Exception as exc:  # noqa: BLE001
                     logger.exception("同步时清理陈旧向量失败（collection=%s）", self.collection_name)
                     raise VectorStoreError(f"清理陈旧向量失败：{exc}") from exc
+                self._bump_version()
             missing = [record for record in records if record.id not in existing_ids]
             inserted = self.upsert(missing) if missing else 0
             logger.info(

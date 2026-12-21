@@ -8,6 +8,7 @@ os.environ["LLM_PROVIDER"] = "extractive"
 os.environ["EMBEDDING_PROVIDER"] = "hashing"
 os.environ["EMBEDDING_DIM"] = "512"
 os.environ["TTS_PROVIDER"] = "placeholder"
+os.environ["RERANKER_ENABLED"] = "false"  # 单元测试不加载真实重排模型，真实模型由 scripts/verify_retrieval.py 验证
 os.environ["CHUNK_SIZE"] = "200"
 os.environ["CHUNK_OVERLAP"] = "40"
 

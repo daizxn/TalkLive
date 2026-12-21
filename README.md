@@ -17,9 +17,11 @@ flowchart LR
         D --> E[(向量存储<br/>Chroma 持久化)]
     end
     subgraph QA[RAG 问答]
-        Q[用户问题] --> QE[问题向量化] --> S[相似度检索 Top-K]
+        Q[用户问题] --> QE[问题向量化] --> S["Dense + BM25 混合召回"]
         E --> S
-        S --> P[提示词构造<br/>系统约束 + 参考资料 + 问题]
+        S --> RRF[RRF 倒数排名融合]
+        RRF --> RR[Reranker 精排<br/>BGE-Reranker-v2-m3]
+        RR --> P[提示词构造<br/>系统约束 + 参考资料 + 问题]
         P --> L[大模型生成回答 + 引用编号]
         L --> G[保存问答日志]
     end
@@ -43,6 +45,9 @@ flowchart LR
 | 文本切分 | 按段落/句子/标点递归切分，支持重叠窗口 | `backend/app/rag/splitter.py` |
 | 向量化 | 本地 BGE-M3（默认）/ 离线哈希向量 / OpenAI 兼容 Embedding | `backend/app/rag/embeddings.py` |
 | 向量存储与检索 | Chroma 持久化集合（默认余弦距离），支持 upsert、metadata 过滤查询与按 ID/条件删除 | `backend/app/rag/vector_store.py` |
+| 混合检索 | Dense（Chroma）+ BM25（jieba/型号编号分词）召回 → RRF 倒数排名融合，Top-K 与余弦阈值配置化 | `backend/app/rag/retriever.py` |
+| 重排序精排 | 本地 BGE-Reranker-v2-m3 交叉编码器精排，失败自动降级为 RRF 顺序 | `backend/app/rag/reranker.py` |
+| 检索数据结构 | 不可变 `RetrievedDocument`（dense/bm25/rrf/rerank 分值与召回来源） | `backend/app/rag/schemas.py` |
 | 提示词构造 | 系统约束 + `<doc>` 编号资料 + 问题，强制引用与拒答 | `backend/app/rag/prompt.py` |
 | 大模型生成 | OpenAI 兼容 Chat Completions / 离线抽取式兜底 | `backend/app/rag/llm.py`、`backend/app/services/qa.py` |
 | TTS 合成 | placeholder 占位音 / edge-tts / OpenAI 兼容语音接口 | `backend/app/speech/tts.py` |
@@ -178,12 +183,13 @@ cd ../backend && uvicorn app.main:app --host 0.0.0.0 --port 8000
 | 联网增强 | `bge` / `openai` | `openai` | `edge` / `openai` | 占位渲染器 | 真实语义检索 + 大模型生成 + 自然人声唇形 |
 | 生产扩展 | 自研/商用 Embedding | 自研/商用 LLM | 商用 TTS | 接入 MuseTalk / Wav2Lip 等 | 实现对应适配器接口即可替换 |
 
-### BGE-M3 模型下载与资源
+### BGE-M3 / Reranker 模型下载与资源
 
-- 默认模型 `BAAI/bge-m3`，首次向量化（上传文档/检索）时自动从 HuggingFace 下载并缓存到 `~/.cache/huggingface`，可用 `EMBEDDING_CACHE_DIR` 指定目录。
-- 网络受限时可先 `source` 代理或设置镜像：`export HF_ENDPOINT=https://hf-mirror.com`，再启动后端触发首次下载。
-- 资源占用：CUDA + fp16 约 2.3GB 显存；纯 CPU（自动关闭 fp16）约 4~5GB 内存。显存不足时设置 `EMBEDDING_DEVICE=cpu`。
-- 模型为懒加载进程级单例，首次调用会有加载延迟（数秒），后续请求复用；可通过 `scripts/verify_bge.py` 预下载并验证语义检索效果。
+- 默认 Embedding 模型 `BAAI/bge-m3`（约 2.2GB），首次向量化（上传文档/检索）时自动从 HuggingFace 下载并缓存到 `~/.cache/huggingface`，可用 `EMBEDDING_CACHE_DIR` 指定目录。
+- 默认 Reranker 模型 `BAAI/bge-reranker-v2-m3`（约 2.2GB），首次精排时懒加载下载并缓存，可用 `RERANKER_CACHE_DIR` 指定目录；可设置 `RERANKER_ENABLED=false` 跳过精排直接使用 RRF 结果。
+- 网络受限时可先 `source` 代理或设置镜像：`export HF_ENDPOINT=https://hf-mirror.com`，再触发首次下载；模型已缓存后离线运行可设置 `HF_HUB_OFFLINE=1`。
+- 资源占用：BGE-M3 在 CUDA + fp16 下约 2.3GB 显存（纯 CPU 约 4~5GB 内存）；BGE-Reranker-v2-m3 在 CUDA + fp16 下约 1.2GB 显存（CPU 自动关闭 fp16）。显存不足时设置 `EMBEDDING_DEVICE=cpu` / `RERANKER_DEVICE=cpu`。
+- 两个模型均为懒加载进程级单例，首次调用有加载延迟，后续请求复用；可通过 `scripts/verify_bge.py`、`scripts/verify_retrieval.py` 预下载并验证。
 
 ## 主要配置项
 
@@ -192,7 +198,13 @@ cd ../backend && uvicorn app.main:app --host 0.0.0.0 --port 8000
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `CHUNK_SIZE` / `CHUNK_OVERLAP` | `500` / `80` | 切分长度与重叠字符数 |
-| `RETRIEVAL_TOP_K` / `RETRIEVAL_MIN_SCORE` | `5` / `0.0` | 召回数量与相似度阈值 |
+| `RETRIEVAL_TOP_K` / `RETRIEVAL_MIN_SCORE` | `5` / `0.0` | 最终返回条数兼容项；Dense 余弦相似度阈值（`cosine: score = 1 - distance`，仅作用于 Dense 召回阶段，RRF 之前） |
+| `DENSE_TOP_K` / `BM25_TOP_K` / `FUSION_TOP_K` | `20` / `20` / `20` | Dense 召回数、BM25 召回数、RRF 融合候选数 |
+| `RERANK_TOP_K` / `RRF_K` | `5` / `60` | 精排后最终返回条数（默认 5）；RRF 公式 `Σ 1/(k + rank)` 中的 `k` |
+| `RERANKER_ENABLED` / `RERANKER_MODEL` | `true` / `BAAI/bge-reranker-v2-m3` | Reranker 开关与模型 |
+| `RERANKER_DEVICE` / `RERANKER_USE_FP16` | `auto` / `true` | Reranker 设备与半精度（仅 CUDA 生效） |
+| `RERANKER_BATCH_SIZE` / `RERANKER_MAX_LENGTH` | `16` / `512` | Reranker 批量大小与最大 token 长度 |
+| `RERANKER_CACHE_DIR` | 空（HF 默认缓存） | Reranker 模型缓存目录 |
 | `EMBEDDING_PROVIDER` | `bge` | `bge`（本地 BGE-M3）、`hashing`（离线哈希）或 `openai`（兼容接口） |
 | `EMBEDDING_MODEL` | `BAAI/bge-m3`（bge）/ `text-embedding-3-small`（openai） | 模型名称 |
 | `EMBEDDING_DEVICE` / `EMBEDDING_USE_FP16` | `auto` / `true` | BGE 推理设备（`auto`/`cpu`/`cuda:0`）与半精度（仅 CUDA 生效） |
@@ -268,7 +280,15 @@ cd backend
 .venv/bin/python -m pytest -q
 ```
 
-覆盖：切分器、哈希向量、BGE 封装层（假模型：分批/空文本/截断/异常/单例缓存）、Chroma 向量存储（空库/upsert 去重/过滤查询/持久化重连/按 ID 与 metadata 删除/异常兜底）、提示词构造、字幕时间轴、占位 TTS、播报/打断状态机、占位渲染器、REST API 全流程。
+覆盖：切分器、哈希向量、BGE 封装层（假模型：分批/空文本/截断/异常/单例缓存）、Chroma 向量存储（空库/upsert 去重/过滤查询/持久化重连/按 ID 与 metadata 删除/异常兜底）、BM25 分词与增量索引、RRF 融合、Reranker（假模型：降级/空输入/不修改入参/单例缓存）、混合检索与降级、提示词构造、字幕时间轴、占位 TTS、播报/打断状态机、占位渲染器、REST API 全流程。
+
+第三阶段混合检索验证（真实 BGE-M3 + Chroma + BM25 + BGE-Reranker-v2-m3，打印各阶段 Top-K 与耗时）：
+
+```bash
+cd backend
+.venv/bin/python scripts/verify_retrieval.py
+# 期望输出：PASS: Dense + BM25 + RRF + BGE-Reranker-v2-m3 混合检索验证通过
+```
 
 Chroma 持久化闭环验证（写入 → 新进程重连 → BGE 语义查询 → 删除后查询，首次运行会复用/下载 BGE 模型）：
 
@@ -298,7 +318,7 @@ cd backend
 
 - 默认的占位 TTS 与占位数字人仅用于离线跑通链路，接入真实模型后可获得自然语音与真实唇形。
 - 文档索引在请求内同步完成；大文件可改为后台任务队列（如 Celery / ARQ）并轮询状态。
-- 向量存储已切换为 Chroma 持久化（默认单机目录 `backend/data/chroma`）；SQLite 的 `chunks.embedding` 仍保留用于启动同步与重建索引。后续可增加 BM25 混合检索与重排。
+- 向量存储已切换为 Chroma 持久化（默认单机目录 `backend/data/chroma`），并实现 Dense + BM25 混合召回（RRF 融合）与 BGE-Reranker-v2-m3 精排；SQLite 的 `chunks.embedding` 仍保留用于启动同步与重建索引。
 - 目前为单机原型，未包含用户鉴权与多租户隔离。
 - 可进一步实现流式 LLM 输出 + 分句 TTS 合成，降低首包播报延迟。
 
