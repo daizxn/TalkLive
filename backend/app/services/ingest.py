@@ -16,7 +16,7 @@ from ..rag.embeddings import get_embedder
 from ..rag.loaders import EmptyDocumentError, UnsupportedFileError, load_document
 from ..rag.splitter import split_text
 from ..rag.types import RetrievedChunk
-from ..rag.vector_store import vector_store
+from ..rag.vector_store import VectorRecord, vector_store
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +44,7 @@ class IngestError(RuntimeError):
 
 
 def _index_document(db: Session, doc: Document) -> None:
-    """切分 → 向量化 → 写入 chunks → 更新向量索引。"""
+    """切分 → 向量化 → 写入 chunks → 更新 Chroma 向量存储。"""
     cfg = get_settings()
     embedder = get_embedder()
 
@@ -56,6 +56,8 @@ def _index_document(db: Session, doc: Document) -> None:
         vectors = embedder.embed_documents([c.content for c in chunks])
     except Exception as exc:  # noqa: BLE001
         raise IngestError(str(exc)) from exc
+
+    old_chunk_ids = list(db.scalars(select(Chunk.id).where(Chunk.document_id == doc.id)).all())
 
     # 先算好向量，再替换旧分段，避免失败时丢失已有索引
     db.query(Chunk).filter(Chunk.document_id == doc.id).delete(synchronize_session=False)
@@ -73,8 +75,30 @@ def _index_document(db: Session, doc: Document) -> None:
         rows.append(row)
     db.flush()
 
-    vector_store.remove_document(doc.id)
-    vector_store.add([(row.id, doc.id, np.asarray(vec, dtype=np.float32)) for row, vec in zip(rows, vectors)])
+    records = [
+        VectorRecord(
+            id=row.id,
+            document_id=doc.id,
+            vector=np.asarray(vec, dtype=np.float32),
+            content=row.content,
+            metadata={
+                "chunk_id": int(row.id),
+                "document_id": int(doc.id),
+                "chunk_index": int(row.chunk_index),
+                "source": doc.filename or "",
+                "document_title": doc.title or "",
+                "content_type": doc.content_type or "",
+                "embedder": embedder.name,
+            },
+        )
+        for row, vec in zip(rows, vectors)
+    ]
+    # 先写入新向量再清理旧分段 ID，避免更新过程中出现检索空窗或残留旧分段
+    vector_store.upsert(records)
+    new_ids = {row.id for row in rows}
+    stale_ids = [chunk_id for chunk_id in old_chunk_ids if chunk_id not in new_ids]
+    if stale_ids:
+        vector_store.delete_ids(stale_ids)
 
     doc.chunk_count = len(rows)
     doc.embedder_name = embedder.name
@@ -141,22 +165,41 @@ def reindex_document(db: Session, doc: Document) -> Document:
 
 def delete_document(db: Session, doc: Document) -> None:
     doc_id = doc.id
+    # 先清理向量，失败时数据库记录仍可重试删除
+    vector_store.remove_document(doc_id)
     db.delete(doc)  # chunks 通过 relationship cascade 删除
     db.commit()
-    vector_store.remove_document(doc_id)
 
 
 def load_index_from_db(db: Session) -> int:
-    """启动时从数据库重建内存向量索引，返回加载的分段数。"""
+    """启动时把数据库中的有效分段同步到 Chroma（补齐缺失、清理陈旧），返回同步的分段数。"""
     embedder = get_embedder()
     rows = db.execute(
-        select(Chunk.id, Chunk.document_id, Chunk.embedding, Document.embedder_name).join(
-            Document, Document.id == Chunk.document_id
-        )
+        select(
+            Chunk.id,
+            Chunk.document_id,
+            Chunk.chunk_index,
+            Chunk.content,
+            Chunk.embedding,
+            Document.embedder_name,
+            Document.filename,
+            Document.title,
+            Document.content_type,
+        ).join(Document, Document.id == Chunk.document_id)
     ).all()
-    entries: list[tuple[int, int, np.ndarray]] = []
+    records: list[VectorRecord] = []
     skipped = 0
-    for chunk_id, document_id, blob, doc_embedder in rows:
+    for (
+        chunk_id,
+        document_id,
+        chunk_index,
+        content,
+        blob,
+        doc_embedder,
+        filename,
+        title,
+        content_type,
+    ) in rows:
         if not blob:
             skipped += 1
             continue
@@ -164,16 +207,37 @@ def load_index_from_db(db: Session) -> int:
         if vec.shape[0] != embedder.dim or (doc_embedder and doc_embedder != embedder.name):
             skipped += 1
             continue
-        entries.append((chunk_id, document_id, vec.copy()))
-    vector_store.load(entries)
+        records.append(
+            VectorRecord(
+                id=chunk_id,
+                document_id=document_id,
+                vector=vec.copy(),
+                content=content or "",
+                metadata={
+                    "chunk_id": int(chunk_id),
+                    "document_id": int(document_id),
+                    "chunk_index": int(chunk_index),
+                    "source": filename or "",
+                    "document_title": title or "",
+                    "content_type": content_type or "",
+                    "embedder": doc_embedder or embedder.name,
+                },
+            )
+        )
     if skipped:
         logger.warning(
             "向量索引：跳过 %d 个模型/维度不匹配的分段（当前 embedding=%s），请在知识库管理对相关文档重建索引",
             skipped,
             embedder.name,
         )
-    logger.info("向量索引已加载 %d 个分段（embedding=%s）", len(entries), embedder.name)
-    return len(entries)
+    synced = vector_store.sync(records)
+    logger.info(
+        "向量索引已同步 %d 个分段（collection=%s，embedding=%s）",
+        synced,
+        vector_store.collection_name,
+        embedder.name,
+    )
+    return synced
 
 
 def search_chunks(
@@ -191,12 +255,22 @@ def search_chunks(
     k = top_k or cfg.top_k
     threshold = cfg.min_score if min_score is None else min_score
     qvec = get_embedder().embed_query(query)
-    hits = vector_store.search(qvec, top_k=k, min_score=threshold)
+    hits = vector_store.query(qvec, top_k=k, min_score=threshold)
     if not hits:
         return []
 
-    hit_ids = [chunk_id for chunk_id, _ in hits]
-    score_map = {chunk_id: score for chunk_id, score in hits}
+    hit_ids: list[int] = []
+    score_map: dict[int, float] = {}
+    for hit in hits:
+        try:
+            chunk_id = int(hit.id)
+        except ValueError:
+            logger.warning("向量结果 ID 非整数，已跳过：%s", hit.id)
+            continue
+        if chunk_id in score_map:
+            continue
+        hit_ids.append(chunk_id)
+        score_map[chunk_id] = hit.score
 
     chunk_rows = {
         c.id: c for c in db.scalars(select(Chunk).where(Chunk.id.in_(hit_ids))).all()

@@ -39,20 +39,20 @@ def test_hashing_embedder_similarity():
     assert int(np.argmax(scores)) == 0
 
 
-def test_vector_store_search_and_remove():
-    store = VectorStore()
+def test_vector_store_search_and_remove(tmp_path):
+    store = VectorStore(persist_dir=tmp_path / "chroma", collection_name="rag_vectors")
     store.add(
         [
-            (1, 10, np.array([1.0, 0.0])),
-            (2, 10, np.array([0.0, 1.0])),
-            (3, 11, np.array([0.9, 0.1])),
+            (1, 10, np.array([1.0, 0.0, 0.0, 0.0])),
+            (2, 10, np.array([0.0, 1.0, 0.0, 0.0])),
+            (3, 11, np.array([0.9, 0.1, 0.0, 0.0])),
         ]
     )
-    hits = store.search(np.array([1.0, 0.0]), top_k=2)
+    hits = store.search(np.array([1.0, 0.0, 0.0, 0.0]), top_k=2)
     assert [cid for cid, _ in hits] == [1, 3]
 
     store.remove_document(10)
-    hits = store.search(np.array([0.0, 1.0]), top_k=5)
+    hits = store.search(np.array([0.0, 1.0, 0.0, 0.0]), top_k=5)
     assert [cid for cid, _ in hits] == [3]
 
     # 维度不匹配时安全返回空

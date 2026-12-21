@@ -4,7 +4,7 @@
 
 - **降低幻觉**：回答必须基于召回的文档片段，提示词强制模型引用编号并在资料不足时拒答；响应中返回来源片段，前端可展开核对。
 - **提升私有知识复用**：文档一次导入、自动切分与向量化，支持重建索引；检索与问答解耦，可独立调优与测试。
-- **低成本数字人闭环**：默认内置离线占位组件（哈希向量、抽取式回答、占位音、占位数字人渲染），无 API Key 也能演示完整链路；所有外部能力以适配器形式可插拔。
+- **低成本数字人闭环**：默认内置本地 BGE-M3 向量化，以及离线兜底组件（哈希向量、抽取式回答、占位音、占位数字人渲染），无 API Key 也能演示完整链路；所有外部能力以适配器形式可插拔。
 - **低延迟网页播报**：WebRTC 推送音视频，WebSocket 承载信令与控制事件；字幕与口型由服务端音频播放进度驱动。
 - **可运维**：知识库管理与问答日志便于排查与评估。
 
@@ -45,7 +45,7 @@
 | `chunks` | `id, document_id, chunk_index, content, char_count, embedding(BLOB), meta` | `embedding` 为 float32 归一化向量字节；文档删除时级联删除 |
 | `qa_logs` | `id, session_id, question, answer, model, sources(JSON), retrieved_count, latency_ms, error, created_at` | `sources` 保存召回片段与相似度，支持日志回看与评估 |
 
-**向量索引**：`VectorStore` 为进程内内存矩阵（归一化向量点积即余弦相似度），启动时由 `chunks.embedding` 重建。切换 Embedding 模型或维度后，启动加载会跳过维度不匹配的向量并给出告警，需对文档执行「重建索引」。
+**向量存储**：`VectorStore` 基于 Chroma `PersistentClient` 持久化集合（默认目录 `TALKLIVE_DATA_DIR/chroma`，集合 `talklive_chunks`，距离度量 `cosine`）。Chroma 文档 ID 为 `str(chunk.id)`，`document` 保存分块原文，`metadata` 保存 `chunk_id / document_id / chunk_index / source / document_title / content_type / embedder`；`chunks.embedding` 仍保留用于启动同步与重建索引。启动时 `load_index_from_db` 仅补齐 Chroma 缺失的 ID 并清理陈旧 ID；切换 Embedding 模型或维度后会跳过不匹配的向量并给出告警，需对文档执行「重建索引」。
 
 ## 4. RAG 流程
 
@@ -116,8 +116,8 @@ stateDiagram-v2
 
 | 决策 | 选择 | 理由 |
 | --- | --- | --- |
-| 向量存储 | SQLite + 内存 NumPy 矩阵 | 无额外服务依赖，启动即用；接口抽象后可换 Chroma/Milvus |
-| 默认 Embedding | 哈希字/词 n-gram 向量 | 离线、确定性、零成本；质量弱于语义模型，仅作兜底 |
+| 向量存储 | Chroma PersistentClient（本地持久化）+ SQLite 元数据 | 无需独立服务，支持持久化、metadata 过滤与批量删除 |
+| 默认 Embedding | 本地 BGE-M3（可回退 hashing 离线哈希） | 真实语义检索；hashing 仅作离线兜底 |
 | 默认 LLM | 抽取式拼接 | 无 Key 时仍可验证检索、引用与播报链路 |
 | 默认 TTS | 占位提示音 | 离线可验证字幕/口型/打断时序；`edge` 一行配置即可换真人声 |
 | 数字人 | Pillow 实时绘制占位形象 | 无 GPU/大模型依赖；`AvatarRenderer` 接口可平滑替换为 MuseTalk/Wav2Lip |

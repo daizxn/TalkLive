@@ -14,7 +14,7 @@ flowchart LR
         A[上传文档<br/>TXT/MD/PDF/DOCX] --> B[文本抽取]
         B --> C[递归切分<br/>chunk + overlap]
         C --> D[向量化<br/>Embedding]
-        D --> E[(向量索引<br/>SQLite + 内存矩阵)]
+        D --> E[(向量存储<br/>Chroma 持久化)]
     end
     subgraph QA[RAG 问答]
         Q[用户问题] --> QE[问题向量化] --> S[相似度检索 Top-K]
@@ -42,7 +42,7 @@ flowchart LR
 | 私有文档导入 | TXT / Markdown / PDF / DOCX 解析，内容去重 | `backend/app/rag/loaders.py`、`backend/app/api/kb.py` |
 | 文本切分 | 按段落/句子/标点递归切分，支持重叠窗口 | `backend/app/rag/splitter.py` |
 | 向量化 | 本地 BGE-M3（默认）/ 离线哈希向量 / OpenAI 兼容 Embedding | `backend/app/rag/embeddings.py` |
-| 相似度检索 | 余弦相似度 Top-K，支持阈值，可替换向量库 | `backend/app/rag/vector_store.py` |
+| 向量存储与检索 | Chroma 持久化集合（默认余弦距离），支持 upsert、metadata 过滤查询与按 ID/条件删除 | `backend/app/rag/vector_store.py` |
 | 提示词构造 | 系统约束 + `<doc>` 编号资料 + 问题，强制引用与拒答 | `backend/app/rag/prompt.py` |
 | 大模型生成 | OpenAI 兼容 Chat Completions / 离线抽取式兜底 | `backend/app/rag/llm.py`、`backend/app/services/qa.py` |
 | TTS 合成 | placeholder 占位音 / edge-tts / OpenAI 兼容语音接口 | `backend/app/speech/tts.py` |
@@ -201,6 +201,9 @@ cd ../backend && uvicorn app.main:app --host 0.0.0.0 --port 8000
 | `EMBEDDING_CACHE_DIR` | 空（HF 默认缓存） | 模型缓存目录 |
 | `EMBEDDING_BASE_URL` / `EMBEDDING_API_KEY` / `EMBEDDING_TIMEOUT_S` | — | 仅 `openai` 兼容接口使用 |
 | `EMBEDDING_DIM` | `1024` | `hashing` 向量维度 / `openai` 初始维度（BGE-M3 固定 1024） |
+| `CHROMA_PERSIST_DIR` | 空（`TALKLIVE_DATA_DIR/chroma`） | Chroma 持久化目录（在 `backend/data/` 下，已 gitignore） |
+| `CHROMA_COLLECTION_NAME` | `talklive_chunks` | Chroma 集合名称 |
+| `CHROMA_DISTANCE` | `cosine` | 距离度量：`cosine` / `l2` / `ip`；`cosine` 下 `score = 1 - distance` |
 | `LLM_PROVIDER` | `extractive` | `extractive` 或 `openai` |
 | `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | — | OpenAI 兼容接口配置 |
 | `TTS_PROVIDER` | `placeholder` | `placeholder`、`edge` 或 `openai` |
@@ -265,7 +268,15 @@ cd backend
 .venv/bin/python -m pytest -q
 ```
 
-覆盖：切分器、哈希向量、BGE 封装层（假模型：分批/空文本/截断/异常/单例缓存）、向量检索、提示词构造、字幕时间轴、占位 TTS、播报/打断状态机、占位渲染器、REST API 全流程。
+覆盖：切分器、哈希向量、BGE 封装层（假模型：分批/空文本/截断/异常/单例缓存）、Chroma 向量存储（空库/upsert 去重/过滤查询/持久化重连/按 ID 与 metadata 删除/异常兜底）、提示词构造、字幕时间轴、占位 TTS、播报/打断状态机、占位渲染器、REST API 全流程。
+
+Chroma 持久化闭环验证（写入 → 新进程重连 → BGE 语义查询 → 删除后查询，首次运行会复用/下载 BGE 模型）：
+
+```bash
+cd backend
+.venv/bin/python scripts/verify_chroma.py
+# 期望输出：PASS: Chroma 持久化写入 → 重连 → BGE 语义查询 → 删除清理 闭环验证通过
+```
 
 BGE-M3 真实模型语义相似度验证（首次运行会下载模型；验证相近句余弦相似度显著高于无关句，并对比 hashing 基线）：
 
@@ -287,7 +298,7 @@ cd backend
 
 - 默认的占位 TTS 与占位数字人仅用于离线跑通链路，接入真实模型后可获得自然语音与真实唇形。
 - 文档索引在请求内同步完成；大文件可改为后台任务队列（如 Celery / ARQ）并轮询状态。
-- 向量索引为进程内内存矩阵，适合中小知识库；更大规模建议接入 Chroma / Milvus，并增加 BM25 混合检索与重排。
+- 向量存储已切换为 Chroma 持久化（默认单机目录 `backend/data/chroma`）；SQLite 的 `chunks.embedding` 仍保留用于启动同步与重建索引。后续可增加 BM25 混合检索与重排。
 - 目前为单机原型，未包含用户鉴权与多租户隔离。
 - 可进一步实现流式 LLM 输出 + 分句 TTS 合成，降低首包播报延迟。
 

@@ -51,6 +51,12 @@ class Settings:
     top_k: int = 5
     min_score: float = 0.0
 
+    # ---- 向量存储（Chroma 持久化）----
+    # 留空时使用 data_dir / "chroma"
+    chroma_persist_dir: str = ""
+    chroma_collection: str = "talklive_chunks"
+    chroma_distance: str = "cosine"  # cosine / l2 / ip
+
     # ---- 向量化（bge 本地 BGE-M3 / hashing 离线哈希 / openai 兼容接口）----
     embedding_provider: str = "bge"
     embedding_dim: int = 1024
@@ -96,6 +102,11 @@ class Settings:
         return self.data_dir / "talklive.db"
 
     @property
+    def chroma_path(self) -> Path:
+        raw = self.chroma_persist_dir.strip()
+        return Path(raw).expanduser() if raw else self.data_dir / "chroma"
+
+    @property
     def upload_dir(self) -> Path:
         return self.data_dir / "uploads"
 
@@ -114,6 +125,9 @@ def get_settings() -> Settings:
         max_upload_mb=_int("MAX_UPLOAD_MB", 20),
         top_k=max(_int("RETRIEVAL_TOP_K", 5), 1),
         min_score=_float("RETRIEVAL_MIN_SCORE", 0.0),
+        chroma_persist_dir=_str("CHROMA_PERSIST_DIR", ""),
+        chroma_collection=_str("CHROMA_COLLECTION_NAME", "talklive_chunks"),
+        chroma_distance=_str("CHROMA_DISTANCE", "cosine").lower(),
         embedding_provider=_str("EMBEDDING_PROVIDER", "bge").lower(),
         embedding_dim=_int("EMBEDDING_DIM", 1024),
         embedding_model=_str("EMBEDDING_MODEL", ""),
