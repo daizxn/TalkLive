@@ -149,22 +149,26 @@ def delete_document(db: Session, doc: Document) -> None:
 def load_index_from_db(db: Session) -> int:
     """启动时从数据库重建内存向量索引，返回加载的分段数。"""
     embedder = get_embedder()
-    rows = db.execute(select(Chunk.id, Chunk.document_id, Chunk.embedding)).all()
+    rows = db.execute(
+        select(Chunk.id, Chunk.document_id, Chunk.embedding, Document.embedder_name).join(
+            Document, Document.id == Chunk.document_id
+        )
+    ).all()
     entries: list[tuple[int, int, np.ndarray]] = []
     skipped = 0
-    for chunk_id, document_id, blob in rows:
+    for chunk_id, document_id, blob, doc_embedder in rows:
         if not blob:
             skipped += 1
             continue
         vec = np.frombuffer(blob, dtype=np.float32)
-        if vec.shape[0] != embedder.dim:
+        if vec.shape[0] != embedder.dim or (doc_embedder and doc_embedder != embedder.name):
             skipped += 1
             continue
         entries.append((chunk_id, document_id, vec.copy()))
     vector_store.load(entries)
     if skipped:
         logger.warning(
-            "向量索引：跳过 %d 个维度不匹配的分段（当前 embedding=%s），请对相关文档重建索引",
+            "向量索引：跳过 %d 个模型/维度不匹配的分段（当前 embedding=%s），请在知识库管理对相关文档重建索引",
             skipped,
             embedder.name,
         )

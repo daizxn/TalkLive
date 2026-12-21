@@ -41,7 +41,7 @@ flowchart LR
 | --- | --- | --- |
 | 私有文档导入 | TXT / Markdown / PDF / DOCX 解析，内容去重 | `backend/app/rag/loaders.py`、`backend/app/api/kb.py` |
 | 文本切分 | 按段落/句子/标点递归切分，支持重叠窗口 | `backend/app/rag/splitter.py` |
-| 向量化 | 离线哈希向量（默认）/ OpenAI 兼容 Embedding | `backend/app/rag/embeddings.py` |
+| 向量化 | 本地 BGE-M3（默认）/ 离线哈希向量 / OpenAI 兼容 Embedding | `backend/app/rag/embeddings.py` |
 | 相似度检索 | 余弦相似度 Top-K，支持阈值，可替换向量库 | `backend/app/rag/vector_store.py` |
 | 提示词构造 | 系统约束 + `<doc>` 编号资料 + 问题，强制引用与拒答 | `backend/app/rag/prompt.py` |
 | 大模型生成 | OpenAI 兼容 Chat Completions / 离线抽取式兜底 | `backend/app/rag/llm.py`、`backend/app/services/qa.py` |
@@ -106,11 +106,12 @@ TalkLive/
 cd backend
 uv venv --python 3.12 .venv
 source .venv/bin/activate
-uv pip install -e ".[dev]"
+uv pip install -e ".[dev,bge]"
 uvicorn app.main:app --reload --port 8000
 ```
 
-> 也可以使用 `pip install -e ".[dev]"`。首次启动会在 `backend/data/` 创建 SQLite 数据库。
+> 也可以使用 `pip install -e ".[dev,bge]"`。首次启动会在 `backend/data/` 创建 SQLite 数据库。
+> 默认向量化后端为本地 **BGE-M3**（`EMBEDDING_PROVIDER=bge`），首次向量化时会从 HuggingFace 下载约 2.2GB 权重；无法访问时可用 `EMBEDDING_PROVIDER=hashing` 切回零依赖离线哈希，或参考下方「BGE-M3 模型下载」。
 > 接口文档：<http://localhost:8000/docs>
 
 ### 2. 启动前端
@@ -145,10 +146,11 @@ LLM_BASE_URL=https://api.deepseek.com/v1
 LLM_API_KEY=sk-xxx
 LLM_MODEL=deepseek-chat
 
-EMBEDDING_PROVIDER=openai
-EMBEDDING_BASE_URL=https://api.openai.com/v1
-EMBEDDING_API_KEY=sk-xxx
-EMBEDDING_MODEL=text-embedding-3-small
+# 向量化默认使用本地 BGE-M3，无需额外配置；如需 OpenAI 兼容接口可改为：
+# EMBEDDING_PROVIDER=openai
+# EMBEDDING_BASE_URL=https://api.openai.com/v1
+# EMBEDDING_API_KEY=sk-xxx
+# EMBEDDING_MODEL=text-embedding-3-small
 
 TTS_PROVIDER=edge
 TTS_VOICE=zh-CN-XiaoxiaoNeural
@@ -171,9 +173,17 @@ cd ../backend && uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 | 模式 | Embedding | LLM | TTS | 数字人 | 说明 |
 | --- | --- | --- | --- | --- | --- |
-| 离线演示（默认） | `hashing` | `extractive` | `placeholder` | 占位渲染器 | 零 API Key 跑通全链路；抽取式回答质量有限，占位音为提示音 |
-| 联网增强 | `openai` | `openai` | `edge` / `openai` | 占位渲染器 | 真实语义检索 + 大模型生成 + 自然人声唇形 |
+| 本地语义检索（默认） | `bge`（BGE-M3） | `extractive` | `placeholder` | 占位渲染器 | 真实语义向量化；首次使用自动下载约 2.2GB BGE-M3 权重，LLM/TTS 仍可离线兜底 |
+| 纯离线演示 | `hashing` | `extractive` | `placeholder` | 占位渲染器 | 设置 `EMBEDDING_PROVIDER=hashing`：无需下载模型，零 API Key 跑通全链路；抽取式回答质量有限，占位音为提示音 |
+| 联网增强 | `bge` / `openai` | `openai` | `edge` / `openai` | 占位渲染器 | 真实语义检索 + 大模型生成 + 自然人声唇形 |
 | 生产扩展 | 自研/商用 Embedding | 自研/商用 LLM | 商用 TTS | 接入 MuseTalk / Wav2Lip 等 | 实现对应适配器接口即可替换 |
+
+### BGE-M3 模型下载与资源
+
+- 默认模型 `BAAI/bge-m3`，首次向量化（上传文档/检索）时自动从 HuggingFace 下载并缓存到 `~/.cache/huggingface`，可用 `EMBEDDING_CACHE_DIR` 指定目录。
+- 网络受限时可先 `source` 代理或设置镜像：`export HF_ENDPOINT=https://hf-mirror.com`，再启动后端触发首次下载。
+- 资源占用：CUDA + fp16 约 2.3GB 显存；纯 CPU（自动关闭 fp16）约 4~5GB 内存。显存不足时设置 `EMBEDDING_DEVICE=cpu`。
+- 模型为懒加载进程级单例，首次调用会有加载延迟（数秒），后续请求复用；可通过 `scripts/verify_bge.py` 预下载并验证语义检索效果。
 
 ## 主要配置项
 
@@ -183,7 +193,14 @@ cd ../backend && uvicorn app.main:app --host 0.0.0.0 --port 8000
 | --- | --- | --- |
 | `CHUNK_SIZE` / `CHUNK_OVERLAP` | `500` / `80` | 切分长度与重叠字符数 |
 | `RETRIEVAL_TOP_K` / `RETRIEVAL_MIN_SCORE` | `5` / `0.0` | 召回数量与相似度阈值 |
-| `EMBEDDING_PROVIDER` | `hashing` | `hashing` 或 `openai` |
+| `EMBEDDING_PROVIDER` | `bge` | `bge`（本地 BGE-M3）、`hashing`（离线哈希）或 `openai`（兼容接口） |
+| `EMBEDDING_MODEL` | `BAAI/bge-m3`（bge）/ `text-embedding-3-small`（openai） | 模型名称 |
+| `EMBEDDING_DEVICE` / `EMBEDDING_USE_FP16` | `auto` / `true` | BGE 推理设备（`auto`/`cpu`/`cuda:0`）与半精度（仅 CUDA 生效） |
+| `EMBEDDING_BATCH_SIZE` / `EMBEDDING_MAX_LENGTH` | `16` / `512` | BGE 批量大小与单条 token 上限 |
+| `EMBEDDING_MAX_CHARS` / `EMBEDDING_NORMALIZE` | `4096` / `true` | 单条字符截断上限与 L2 归一化（向量检索依赖归一化） |
+| `EMBEDDING_CACHE_DIR` | 空（HF 默认缓存） | 模型缓存目录 |
+| `EMBEDDING_BASE_URL` / `EMBEDDING_API_KEY` / `EMBEDDING_TIMEOUT_S` | — | 仅 `openai` 兼容接口使用 |
+| `EMBEDDING_DIM` | `1024` | `hashing` 向量维度 / `openai` 初始维度（BGE-M3 固定 1024） |
 | `LLM_PROVIDER` | `extractive` | `extractive` 或 `openai` |
 | `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | — | OpenAI 兼容接口配置 |
 | `TTS_PROVIDER` | `placeholder` | `placeholder`、`edge` 或 `openai` |
@@ -248,7 +265,15 @@ cd backend
 .venv/bin/python -m pytest -q
 ```
 
-覆盖：切分器、哈希向量、向量检索、提示词构造、字幕时间轴、占位 TTS、播报/打断状态机、占位渲染器、REST API 全流程。
+覆盖：切分器、哈希向量、BGE 封装层（假模型：分批/空文本/截断/异常/单例缓存）、向量检索、提示词构造、字幕时间轴、占位 TTS、播报/打断状态机、占位渲染器、REST API 全流程。
+
+BGE-M3 真实模型语义相似度验证（首次运行会下载模型；验证相近句余弦相似度显著高于无关句，并对比 hashing 基线）：
+
+```bash
+cd backend
+.venv/bin/python scripts/verify_bge.py
+# 期望输出：PASS: BGE-M3 语义相近句子相似度显著高于无关句子
+```
 
 WebRTC 端到端冒烟测试（先启动后端，验证 ICE 建连、音视频收帧、字幕、完整播报与打断）：
 

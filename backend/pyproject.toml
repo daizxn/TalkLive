@@ -26,6 +26,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
+# 本地 BGE-M3 向量化（默认 EMBEDDING_PROVIDER=bge 时需要）
+bge = ["FlagEmbedding>=1.3.0"]
 
 [tool.setuptools.packages.find]
 include = ["app*"]

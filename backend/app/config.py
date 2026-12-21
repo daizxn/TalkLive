@@ -51,13 +51,22 @@ class Settings:
     top_k: int = 5
     min_score: float = 0.0
 
-    # ---- 向量化（hashing 离线可用 / openai 兼容接口）----
-    embedding_provider: str = "hashing"
+    # ---- 向量化（bge 本地 BGE-M3 / hashing 离线哈希 / openai 兼容接口）----
+    embedding_provider: str = "bge"
     embedding_dim: int = 1024
-    embedding_model: str = "text-embedding-3-small"
+    # 模型名；留空时 bge 默认 BAAI/bge-m3，openai 默认 text-embedding-3-small
+    embedding_model: str = ""
     embedding_base_url: str = "https://api.openai.com/v1"
     embedding_api_key: str = ""
     embedding_timeout_s: float = 30.0
+    # ---- BGE-M3 本地推理参数 ----
+    embedding_device: str = "auto"  # auto / cpu / cuda / cuda:0
+    embedding_batch_size: int = 16
+    embedding_max_length: int = 512  # token 上限，超出由 tokenizer 截断
+    embedding_max_chars: int = 4096  # 字符上限，超出先截断并记录日志
+    embedding_normalize: bool = True  # 输出 L2 归一化，供余弦相似度点积使用
+    embedding_use_fp16: bool = True  # 仅 CUDA 生效，CPU 自动关闭
+    embedding_cache_dir: str = ""  # 模型缓存目录，留空使用 HF 默认缓存
 
     # ---- 大模型（extractive 离线兜底 / openai 兼容接口）----
     llm_provider: str = "extractive"
@@ -105,12 +114,19 @@ def get_settings() -> Settings:
         max_upload_mb=_int("MAX_UPLOAD_MB", 20),
         top_k=max(_int("RETRIEVAL_TOP_K", 5), 1),
         min_score=_float("RETRIEVAL_MIN_SCORE", 0.0),
-        embedding_provider=_str("EMBEDDING_PROVIDER", "hashing").lower(),
+        embedding_provider=_str("EMBEDDING_PROVIDER", "bge").lower(),
         embedding_dim=_int("EMBEDDING_DIM", 1024),
-        embedding_model=_str("EMBEDDING_MODEL", "text-embedding-3-small"),
+        embedding_model=_str("EMBEDDING_MODEL", ""),
         embedding_base_url=_str("EMBEDDING_BASE_URL", "https://api.openai.com/v1"),
         embedding_api_key=_str("EMBEDDING_API_KEY", ""),
         embedding_timeout_s=_float("EMBEDDING_TIMEOUT_S", 30.0),
+        embedding_device=_str("EMBEDDING_DEVICE", "auto").lower(),
+        embedding_batch_size=max(_int("EMBEDDING_BATCH_SIZE", 16), 1),
+        embedding_max_length=max(_int("EMBEDDING_MAX_LENGTH", 512), 16),
+        embedding_max_chars=max(_int("EMBEDDING_MAX_CHARS", 4096), 16),
+        embedding_normalize=_bool("EMBEDDING_NORMALIZE", True),
+        embedding_use_fp16=_bool("EMBEDDING_USE_FP16", True),
+        embedding_cache_dir=_str("EMBEDDING_CACHE_DIR", ""),
         llm_provider=_str("LLM_PROVIDER", "extractive").lower(),
         llm_model=_str("LLM_MODEL", "deepseek-chat"),
         llm_base_url=_str("LLM_BASE_URL", "https://api.deepseek.com/v1"),

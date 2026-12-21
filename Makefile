@@ -1,7 +1,7 @@
 .PHONY: backend-install backend-dev frontend-install frontend-dev test smoke build
 
 backend-install:
-	cd backend && uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e ".[dev]"
+	cd backend && uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e ".[dev,bge]"
 
 backend-dev:
 	cd backend && .venv/bin/uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
