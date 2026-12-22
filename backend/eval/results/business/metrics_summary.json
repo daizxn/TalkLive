@@ -1,0 +1,1412 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-22T13:10:47.425446+00:00",
+  "environment": {
+    "python": "3.12.16",
+    "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "cpu_model": "AMD Ryzen 7 7735H with Radeon Graphics",
+    "cpu_count": 16,
+    "total_ram_gb": 15.24,
+    "gpu": {
+      "available": true,
+      "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "total_vram_mb": 8187.5,
+      "torch_cuda_version": "13.5"
+    },
+    "packages": {
+      "torch": "2.16.0+cu135",
+      "chromadb": "1.5.9",
+      "FlagEmbedding": "1.4.2",
+      "transformers": "5.27.1",
+      "jieba": "0.42.1",
+      "numpy": "2.5.5",
+      "datasets": "5.2.0",
+      "pyarrow": "26.0.1"
+    }
+  },
+  "config": {
+    "dataset": "business",
+    "max_docs": 1000,
+    "max_queries": 150,
+    "top_k": 20,
+    "metric_cutoffs": [
+      3,
+      5,
+      10,
+      20
+    ],
+    "skip_rerank": false,
+    "seed": 42,
+    "output_dir": "/home/daizxn/coding/TalkLive/backend/eval/results/business",
+    "retrieval_settings": {
+      "dense_top_k": 20,
+      "bm25_top_k": 20,
+      "fusion_top_k": 20,
+      "rerank_top_k": 20,
+      "rrf_k": 60,
+      "min_score": 0.0,
+      "reranker_enabled": true,
+      "embedding_provider": "bge",
+      "embedding_model": "BAAI/bge-m3",
+      "embedding_device": "cuda:0",
+      "embedding_batch_size": 16,
+      "reranker_model": "BAAI/bge-reranker-v2-m3",
+      "reranker_device": "cuda:0",
+      "reranker_batch_size": 16,
+      "reranker_max_length": 512,
+      "chroma_distance": "cosine"
+    }
+  },
+  "dataset": {
+    "name": "business",
+    "documents": 38,
+    "queries": 18,
+    "answerable_queries": 13,
+    "no_answer_queries": 5,
+    "meta": {
+      "source": "本地中文业务模板 JSONL（backend/eval/data/）",
+      "description": "4 类中文查询：专有名词/编号、口语化语义改写、跨段落信息定位、知识库无答案/干扰题",
+      "total_documents_available": 38,
+      "total_queries_available": 18,
+      "positive_doc_assignments": 18,
+      "unique_positive_docs": 16,
+      "selected_distractor_docs": 22,
+      "category_counts": {
+        "知识库无答案/干扰题": 5,
+        "跨段落信息定位": 5,
+        "口语化/语义改写": 4,
+        "专有名词/编号查询": 4
+      },
+      "seed": 42,
+      "max_docs": 1000,
+      "max_queries": 150
+    }
+  },
+  "indexing": {
+    "documents": 38,
+    "chunks": 38,
+    "embedding": {
+      "model": "BAAI/bge-m3",
+      "backend": "bge:BAAI/bge-m3",
+      "device": "cuda:0",
+      "batch_size": 16,
+      "total_s": 0.2457,
+      "chunks_per_s": 154.67,
+      "vector_dim": 1024
+    },
+    "chroma_write": {
+      "total_s": 0.5262,
+      "write_batch_size": 256,
+      "batches": 1,
+      "chunks_per_s": 72.22,
+      "collection": "rag_eval_43736ec427a3",
+      "distance": "cosine"
+    },
+    "bm25": {
+      "list_documents_s": 0.0031,
+      "build_s": 0.0041,
+      "total_s": 0.0073,
+      "documents": 38
+    },
+    "total_index_s": 0.7791
+  },
+  "runtime": {
+    "dataset_load_s": 0.001,
+    "embedding_warmup_s": 9.631,
+    "jieba_warmup_s": 0.542,
+    "warmup_s": 3.6,
+    "eval_wall_s": 18.257
+  },
+  "retrieval_metrics": {
+    "metric_cutoffs": [
+      3,
+      5,
+      10,
+      20
+    ],
+    "methods": {
+      "dense": {
+        "description": "Dense（bge:BAAI/bge-m3 + Chroma，Top 20）",
+        "metrics": {
+          "recall@3": 1.0,
+          "hit_rate@3": 1.0,
+          "recall@5": 1.0,
+          "hit_rate@5": 1.0,
+          "recall@10": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@20": 1.0,
+          "hit_rate@20": 1.0,
+          "mrr@10": 0.923077,
+          "ndcg@10": 0.948027,
+          "evaluated_queries": 13,
+          "no_answer_skipped": 5,
+          "missing_rankings": 0
+        }
+      },
+      "bm25": {
+        "description": "BM25（jieba 中文分词，Top 20）",
+        "metrics": {
+          "recall@3": 0.730769,
+          "hit_rate@3": 0.769231,
+          "recall@5": 0.846154,
+          "hit_rate@5": 0.846154,
+          "recall@10": 0.846154,
+          "hit_rate@10": 0.846154,
+          "recall@20": 0.846154,
+          "hit_rate@20": 0.846154,
+          "mrr@10": 0.707692,
+          "ndcg@10": 0.735504,
+          "evaluated_queries": 13,
+          "no_answer_skipped": 5,
+          "missing_rankings": 0
+        }
+      },
+      "hybrid_rrf": {
+        "description": "Hybrid Dense+BM25 → RRF（k=60，Top 20）",
+        "metrics": {
+          "recall@3": 1.0,
+          "hit_rate@3": 1.0,
+          "recall@5": 1.0,
+          "hit_rate@5": 1.0,
+          "recall@10": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@20": 1.0,
+          "hit_rate@20": 1.0,
+          "mrr@10": 0.871795,
+          "ndcg@10": 0.909566,
+          "evaluated_queries": 13,
+          "no_answer_skipped": 5,
+          "missing_rankings": 0
+        }
+      },
+      "hybrid_rrf_rerank": {
+        "description": "Hybrid + RRF + Reranker（BAAI/bge-reranker-v2-m3，Top 20）",
+        "metrics": {
+          "recall@3": 1.0,
+          "hit_rate@3": 1.0,
+          "recall@5": 1.0,
+          "hit_rate@5": 1.0,
+          "recall@10": 1.0,
+          "hit_rate@10": 1.0,
+          "recall@20": 1.0,
+          "hit_rate@20": 1.0,
+          "mrr@10": 0.923077,
+          "ndcg@10": 0.948027,
+          "evaluated_queries": 13,
+          "no_answer_skipped": 5,
+          "missing_rankings": 0
+        }
+      }
+    }
+  },
+  "latency": {
+    "per_query_ms": {
+      "query_embedding": {
+        "count": 18,
+        "mean": 35.859,
+        "p50": 35.35,
+        "p95": 40.123,
+        "p99": 41.764
+      },
+      "dense_query": {
+        "count": 18,
+        "mean": 3.379,
+        "p50": 3.282,
+        "p95": 3.917,
+        "p99": 4.09
+      },
+      "bm25_query": {
+        "count": 18,
+        "mean": 0.285,
+        "p50": 0.273,
+        "p95": 0.387,
+        "p99": 0.397
+      },
+      "rrf_fusion": {
+        "count": 18,
+        "mean": 0.107,
+        "p50": 0.093,
+        "p95": 0.184,
+        "p99": 0.206
+      },
+      "reranker": {
+        "count": 18,
+        "mean": 90.761,
+        "p50": 90.284,
+        "p95": 97.67,
+        "p99": 100.42
+      }
+    },
+    "end_to_end_ms": {
+      "dense_e2e": {
+        "count": 18,
+        "mean": 39.238,
+        "p50": 38.437,
+        "p95": 44.127,
+        "p99": 45.182
+      },
+      "bm25_e2e": {
+        "count": 18,
+        "mean": 0.285,
+        "p50": 0.273,
+        "p95": 0.387,
+        "p99": 0.397
+      },
+      "hybrid_rrf_e2e": {
+        "count": 18,
+        "mean": 39.63,
+        "p50": 38.809,
+        "p95": 44.446,
+        "p99": 45.554
+      },
+      "hybrid_rrf_rerank_e2e": {
+        "count": 18,
+        "mean": 130.392,
+        "p50": 130.212,
+        "p95": 140.74,
+        "p99": 142.463
+      }
+    }
+  },
+  "memory": {
+    "baseline_rss_mb": 592.41,
+    "peak_rss_mb": 6258.49,
+    "process_peak_rss_mb": 6300.99,
+    "current_rss_mb": 3096.23,
+    "gpu": {
+      "available": true,
+      "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "peak_allocated_mb": 2193.63,
+      "peak_reserved_mb": 2226.0,
+      "total_vram_mb": 8187.5
+    }
+  },
+  "score_distributions": {
+    "dense": {
+      "positive": {
+        "count": 18,
+        "mean": 0.7268,
+        "median": 0.742,
+        "min": 0.5601,
+        "max": 0.8256,
+        "p10": 0.6031,
+        "p25": 0.6717,
+        "p75": 0.7867,
+        "p90": 0.8152
+      },
+      "negative": {
+        "count": 342,
+        "mean": 0.4655,
+        "median": 0.455,
+        "min": 0.3036,
+        "max": 0.7465,
+        "p10": 0.3613,
+        "p25": 0.3989,
+        "p75": 0.5179,
+        "p90": 0.58
+      },
+      "threshold_analysis": {
+        "best_threshold": 0.6926,
+        "precision": 0.7647,
+        "recall": 0.7222,
+        "f1": 0.7429,
+        "positive_pass_rate": 0.7222,
+        "negative_pass_rate": 0.0117,
+        "method": "score >= threshold",
+        "note": "文档级二分类最优 F1 阈值，仅作阈值观察；rerank_score 为原始 logit，非概率"
+      }
+    },
+    "rerank": {
+      "positive": {
+        "count": 18,
+        "mean": 3.3428,
+        "median": 3.8359,
+        "min": -3.1035,
+        "max": 8.1953,
+        "p10": -0.6065,
+        "p25": 1.8589,
+        "p75": 5.1904,
+        "p90": 6.6254
+      },
+      "negative": {
+        "count": 342,
+        "mean": -8.0541,
+        "median": -8.4844,
+        "min": -11.0469,
+        "max": 6.7383,
+        "p10": -10.9742,
+        "p25": -10.1484,
+        "p75": -6.9072,
+        "p90": -4.3641
+      },
+      "threshold_analysis": {
+        "best_threshold": 1.4863,
+        "precision": 0.9375,
+        "recall": 0.8333,
+        "f1": 0.8824,
+        "positive_pass_rate": 0.8333,
+        "negative_pass_rate": 0.0029,
+        "method": "score >= threshold",
+        "note": "文档级二分类最优 F1 阈值，仅作阈值观察；rerank_score 为原始 logit，非概率"
+      }
+    },
+    "query_top1": {
+      "answerable": {
+        "n_queries": 13,
+        "dense_score": {
+          "count": 13,
+          "mean": 0.7495,
+          "median": 0.7759,
+          "min": 0.5601,
+          "max": 0.8256,
+          "p10": 0.6701,
+          "p25": 0.7178,
+          "p75": 0.7993,
+          "p90": 0.8176
+        },
+        "rerank_score": {
+          "count": 13,
+          "mean": 4.2957,
+          "median": 5.0586,
+          "min": -3.1035,
+          "max": 8.1953,
+          "p10": 1.407,
+          "p25": 3.2305,
+          "p75": 6.6055,
+          "p90": 6.725
+        }
+      },
+      "no_answer": {
+        "n_queries": 5,
+        "dense_score": {
+          "count": 5,
+          "mean": 0.575,
+          "median": 0.6133,
+          "min": 0.4263,
+          "max": 0.6576,
+          "p10": 0.4697,
+          "p25": 0.5348,
+          "p75": 0.643,
+          "p90": 0.6518
+        },
+        "rerank_score": {
+          "count": 5,
+          "mean": -4.0207,
+          "median": -3.5547,
+          "min": -7.2188,
+          "max": -2.1191,
+          "p10": -6.0453,
+          "p25": -4.2852,
+          "p75": -2.9258,
+          "p90": -2.4418
+        }
+      },
+      "threshold_analysis": {
+        "dense": {
+          "best_threshold": 0.6606,
+          "precision": 1.0,
+          "recall": 0.9231,
+          "f1": 0.96,
+          "positive_pass_rate": 0.9231,
+          "negative_pass_rate": 0.0,
+          "method": "score >= threshold",
+          "note": "文档级二分类最优 F1 阈值，仅作阈值观察；rerank_score 为原始 logit，非概率"
+        },
+        "rerank": {
+          "best_threshold": -0.396,
+          "precision": 1.0,
+          "recall": 0.9231,
+          "f1": 0.96,
+          "positive_pass_rate": 0.9231,
+          "negative_pass_rate": 0.0,
+          "method": "score >= threshold",
+          "note": "文档级二分类最优 F1 阈值，仅作阈值观察；rerank_score 为原始 logit，非概率"
+        }
+      }
+    }
+  },
+  "notes": [
+    "rerank_score 为 BGE-Reranker-v2-m3 原始相关性分值（logit），仅用于排序，不是概率或可信度百分比。",
+    "Dense/RRF/端到端延迟为逐阶段同步计时；查询向量在各消融组间复用。",
+    "无答案查询不计入 Recall/NDCG 等检索指标平均值，单独用于分数分布与阈值观察。",
+    "Chroma 使用独立临时持久化目录，评测结束后自动删除，不接触业务向量库。",
+    "负样本包含所有未被 qrels 标注为相关的候选（含无答案查询的召回结果）。"
+  ],
+  "bad_cases": [
+    {
+      "type": "no_answer_high_score",
+      "title": "无答案查询仍召回较高分片段（拒答阈值风险）",
+      "query_id": "q018",
+      "query": "TalkLive 支持在智能手表上运行数字人吗？",
+      "category": "知识库无答案/干扰题",
+      "relevant_doc_ids": [],
+      "relevant_docs": [],
+      "diagnosis": "知识库无答案查询不应被回答。当前链路仍返回候选片段，其 top1 分值为原始相关性分值（非概率），需结合无答案/有答案 top1 分布校准拒答阈值。",
+      "first_relevant_rank": {
+        "dense": null,
+        "bm25": null,
+        "hybrid_rrf": null,
+        "hybrid_rrf_rerank": null
+      },
+      "top_results": {
+        "hybrid_rrf": [
+          {
+            "rank": 1,
+            "id": "biz-031",
+            "snippet": "TalkLive 提供 H5 移动端页面，支持在手机浏览器中发起语音咨询。",
+            "is_relevant": false,
+            "dense_score": 0.6576,
+            "bm25_score": 6.287231,
+            "rrf_score": 0.032522,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "biz-038",
+            "snippet": "管理员可以在控制台为数字人选择普通话或粤语音色，并调整语速参数。",
+            "is_relevant": false,
+            "dense_score": 0.5933,
+            "bm25_score": 6.936042,
+            "rrf_score": 0.032266,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "biz-001",
+            "snippet": "TalkLive 提供标准版、专业版和企业版三个版本。标准版面向个人与小型团队，专业版面向中型客服团队，企业版支持私有化部署并配备专属客户经理。",
+            "is_relevant": false,
+            "dense_score": 0.6075,
+            "bm25_score": 3.50024,
+            "rrf_score": 0.031754,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          }
+        ],
+        "hybrid_rrf_rerank": [
+          {
+            "rank": 1,
+            "id": "biz-031",
+            "snippet": "TalkLive 提供 H5 移动端页面，支持在手机浏览器中发起语音咨询。",
+            "is_relevant": false,
+            "dense_score": 0.6576,
+            "bm25_score": 6.287231,
+            "rrf_score": 0.032522,
+            "rerank_score": -2.1191,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "biz-001",
+            "snippet": "TalkLive 提供标准版、专业版和企业版三个版本。标准版面向个人与小型团队，专业版面向中型客服团队，企业版支持私有化部署并配备专属客户经理。",
+            "is_relevant": false,
+            "dense_score": 0.6075,
+            "bm25_score": 3.50024,
+            "rrf_score": 0.031754,
+            "rerank_score": -3.9941,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "biz-038",
+            "snippet": "管理员可以在控制台为数字人选择普通话或粤语音色，并调整语速参数。",
+            "is_relevant": false,
+            "dense_score": 0.5933,
+            "bm25_score": 6.936042,
+            "rrf_score": 0.032266,
+            "rerank_score": -4.5703,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          }
+        ],
+        "dense": [
+          {
+            "rank": 1,
+            "id": "biz-031",
+            "snippet": "TalkLive 提供 H5 移动端页面，支持在手机浏览器中发起语音咨询。",
+            "is_relevant": false,
+            "dense_score": 0.6576,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "biz-001",
+            "snippet": "TalkLive 提供标准版、专业版和企业版三个版本。标准版面向个人与小型团队，专业版面向中型客服团队，企业版支持私有化部署并配备专属客户经理。",
+            "is_relevant": false,
+            "dense_score": 0.6075,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "biz-038",
+            "snippet": "管理员可以在控制台为数字人选择普通话或粤语音色，并调整语速参数。",
+            "is_relevant": false,
+            "dense_score": 0.5933,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          }
+        ],
+        "bm25": [
+          {
+            "rank": 1,
+            "id": "biz-038",
+            "snippet": "管理员可以在控制台为数字人选择普通话或粤语音色，并调整语速参数。",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 6.936042,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "biz-031",
+            "snippet": "TalkLive 提供 H5 移动端页面，支持在手机浏览器中发起语音咨询。",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 6.287231,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "biz-012",
+            "snippet": "在线数字人客服 7×24 小时在线，可以随时解答产品使用与配置问题。",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 5.608245,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "rerank_top1_wrong",
+      "title": "Reranker Top1 未命中相关文档",
+      "query_id": "q008",
+      "query": "公司员工多，不想每个人都输密码登录，有统一登录方案吗？",
+      "category": "口语化/语义改写",
+      "relevant_doc_ids": [
+        "biz-013"
+      ],
+      "relevant_docs": [
+        {
+          "id": "biz-013",
+          "snippet": "企业版支持 SSO 单点登录，可对接 SAML 2.0 身份提供商；开启后由企业身份系统统一验证成员身份。"
+        }
+      ],
+      "diagnosis": "相关文档最佳排名为第 2，Top1 被其他高 lexical/语义相似但实际不相关的片段占据。",
+      "first_relevant_rank": {
+        "dense": 2,
+        "bm25": 2,
+        "hybrid_rrf": 2,
+        "hybrid_rrf_rerank": 2
+      },
+      "top_results": {
+        "hybrid_rrf": [
+          {
+            "rank": 1,
+            "id": "biz-014",
+            "snippet": "个人账号可以使用手机验证码或邮箱密码登录；企业成员的登录方式由企业管理员在 SSO 策略中统一配置。",
+            "is_relevant": false,
+            "dense_score": 0.7178,
+            "bm25_score": 12.7404,
+            "rrf_score": 0.032787,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "biz-013",
+            "snippet": "企业版支持 SSO 单点登录，可对接 SAML 2.0 身份提供商；开启后由企业身份系统统一验证成员身份。",
+            "is_relevant": true,
+            "dense_score": 0.6111,
+            "bm25_score": 7.461392,
+            "rrf_score": 0.032258,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "biz-038",
+            "snippet": "管理员可以在控制台为数字人选择普通话或粤语音色，并调整语速参数。",
+            "is_relevant": false,
+            "dense_score": 0.5268,
+            "bm25_score": 2.987042,
+            "rrf_score": 0.030536,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          }
+        ],
+        "hybrid_rrf_rerank": [
+          {
+            "rank": 1,
+            "id": "biz-014",
+            "snippet": "个人账号可以使用手机验证码或邮箱密码登录；企业成员的登录方式由企业管理员在 SSO 策略中统一配置。",
+            "is_relevant": false,
+            "dense_score": 0.7178,
+            "bm25_score": 12.7404,
+            "rrf_score": 0.032787,
+            "rerank_score": 1.3271,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "biz-013",
+            "snippet": "企业版支持 SSO 单点登录，可对接 SAML 2.0 身份提供商；开启后由企业身份系统统一验证成员身份。",
+            "is_relevant": true,
+            "dense_score": 0.6111,
+            "bm25_score": 7.461392,
+            "rrf_score": 0.032258,
+            "rerank_score": -1.4258,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "biz-005",
+            "snippet": "私有化部署仅面向企业版开放，推荐服务器型号为 X100-Pro，最低配置要求 8 核 CPU、16GB 内存与 200GB 磁盘空间。",
+            "is_relevant": false,
+            "dense_score": 0.5504,
+            "bm25_score": null,
+            "rrf_score": 0.015625,
+            "rerank_score": -5.1484,
+            "sources": [
+              "dense"
+            ]
+          }
+        ],
+        "dense": [
+          {
+            "rank": 1,
+            "id": "biz-014",
+            "snippet": "个人账号可以使用手机验证码或邮箱密码登录；企业成员的登录方式由企业管理员在 SSO 策略中统一配置。",
+            "is_relevant": false,
+            "dense_score": 0.7178,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "biz-013",
+            "snippet": "企业版支持 SSO 单点登录，可对接 SAML 2.0 身份提供商；开启后由企业身份系统统一验证成员身份。",
+            "is_relevant": true,
+            "dense_score": 0.6111,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "biz-030",
+            "snippet": "私有化部署前需确认服务器可以访问内网时间同步服务，并预留 8443 管理端口。",
+            "is_relevant": false,
+            "dense_score": 0.566,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          }
+        ],
+        "bm25": [
+          {
+            "rank": 1,
+            "id": "biz-014",
+            "snippet": "个人账号可以使用手机验证码或邮箱密码登录；企业成员的登录方式由企业管理员在 SSO 策略中统一配置。",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 12.7404,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "biz-013",
+            "snippet": "企业版支持 SSO 单点登录，可对接 SAML 2.0 身份提供商；开启后由企业身份系统统一验证成员身份。",
+            "is_relevant": true,
+            "dense_score": null,
+            "bm25_score": 7.461392,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "biz-018",
+            "snippet": "开放 API 默认限流阈值为每个租户 60 QPS，突发流量上限为 120 QPS；超出限制后接口返回 HTTP 429。",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 3.01261,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "dense_hit_bm25_miss",
+      "title": "语义召回命中而 BM25 未命中 Top3",
+      "query_id": "q005",
+      "query": "我刚买了标准版就后悔了，几天内能退钱？",
+      "category": "口语化/语义改写",
+      "relevant_doc_ids": [
+        "biz-002"
+      ],
+      "relevant_docs": [
+        {
+          "id": "biz-002",
+          "snippet": "标准版购买后 7 天内可以无理由申请退款，退款将在 3 个工作日内原路退回。"
+        }
+      ],
+      "diagnosis": "该查询措辞与原文词面重合度低，Dense 语义召回更有效，验证混合检索的必要性。",
+      "first_relevant_rank": {
+        "dense": 1,
+        "bm25": 5,
+        "hybrid_rrf": 1,
+        "hybrid_rrf_rerank": 1
+      },
+      "top_results": {
+        "hybrid_rrf": [
+          {
+            "rank": 1,
+            "id": "biz-002",
+            "snippet": "标准版购买后 7 天内可以无理由申请退款，退款将在 3 个工作日内原路退回。",
+            "is_relevant": true,
+            "dense_score": 0.8256,
+            "bm25_score": 1.628848,
+            "rrf_score": 0.031778,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "biz-034",
+            "snippet": "新用户可申请 14 天标准版免费试用，试用期包含 300 分钟通话额度。",
+            "is_relevant": false,
+            "dense_score": 0.6263,
+            "bm25_score": 1.838745,
+            "rrf_score": 0.031498,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "biz-024",
+            "snippet": "标准版订阅价格为每月 99 元，包含 1000 分钟通话额度。",
+            "is_relevant": false,
+            "dense_score": 0.5841,
+            "bm25_score": 1.992825,
+            "rrf_score": 0.031054,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          }
+        ],
+        "hybrid_rrf_rerank": [
+          {
+            "rank": 1,
+            "id": "biz-002",
+            "snippet": "标准版购买后 7 天内可以无理由申请退款，退款将在 3 个工作日内原路退回。",
+            "is_relevant": true,
+            "dense_score": 0.8256,
+            "bm25_score": 1.628848,
+            "rrf_score": 0.031778,
+            "rerank_score": 5.0586,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "biz-003",
+            "snippet": "专业版购买后 7 天内可申请退款；若已产生通话用量，则按实际用量扣除后退还差额，退款在 5 个工作日内到账。",
+            "is_relevant": false,
+            "dense_score": 0.7465,
+            "bm25_score": null,
+            "rrf_score": 0.016129,
+            "rerank_score": 0.793,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "biz-004",
+            "snippet": "企业版退款需要联系专属客户经理提交书面申请，审核通过后 10 个工作日内到账。",
+            "is_relevant": false,
+            "dense_score": 0.7101,
+            "bm25_score": null,
+            "rrf_score": 0.015873,
+            "rerank_score": -0.5171,
+            "sources": [
+              "dense"
+            ]
+          }
+        ],
+        "dense": [
+          {
+            "rank": 1,
+            "id": "biz-002",
+            "snippet": "标准版购买后 7 天内可以无理由申请退款，退款将在 3 个工作日内原路退回。",
+            "is_relevant": true,
+            "dense_score": 0.8256,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "biz-003",
+            "snippet": "专业版购买后 7 天内可申请退款；若已产生通话用量，则按实际用量扣除后退还差额，退款在 5 个工作日内到账。",
+            "is_relevant": false,
+            "dense_score": 0.7465,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "biz-004",
+            "snippet": "企业版退款需要联系专属客户经理提交书面申请，审核通过后 10 个工作日内到账。",
+            "is_relevant": false,
+            "dense_score": 0.7101,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          }
+        ],
+        "bm25": [
+          {
+            "rank": 1,
+            "id": "biz-001",
+            "snippet": "TalkLive 提供标准版、专业版和企业版三个版本。标准版面向个人与小型团队，专业版面向中型客服团队，企业版支持私有化部署并配备专属客户经理。",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 2.035211,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "biz-024",
+            "snippet": "标准版订阅价格为每月 99 元，包含 1000 分钟通话额度。",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 1.992825,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "biz-034",
+            "snippet": "新用户可申请 14 天标准版免费试用，试用期包含 300 分钟通话额度。",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 1.838745,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "hard_query",
+      "title": "难例：相关文档排名靠后",
+      "query_id": "q013",
+      "query": "X100-Pro 和 X200-Lite 分别用于什么部署环境？",
+      "category": "跨段落信息定位",
+      "relevant_doc_ids": [
+        "biz-005",
+        "biz-006"
+      ],
+      "relevant_docs": [
+        {
+          "id": "biz-005",
+          "snippet": "私有化部署仅面向企业版开放，推荐服务器型号为 X100-Pro，最低配置要求 8 核 CPU、16GB 内存与 200GB 磁盘空间。"
+        },
+        {
+          "id": "biz-006",
+          "snippet": "标准版与专业版仅支持公有云 SaaS 部署，开通账号后即可使用，无需自行准备服务器；X200-Lite 型号仅用于公有云托管环境。"
+        }
+      ],
+      "diagnosis": "按首个相关文档排名挑选的难例，用于检查检索链路短板。",
+      "first_relevant_rank": {
+        "dense": 2,
+        "bm25": 2,
+        "hybrid_rrf": 2,
+        "hybrid_rrf_rerank": 2
+      },
+      "top_results": {
+        "hybrid_rrf": [
+          {
+            "rank": 1,
+            "id": "biz-036",
+            "snippet": "X100-Pro 是本地推理服务器型号，X200-Lite 是公有云托管节点型号。",
+            "is_relevant": false,
+            "dense_score": 0.7326,
+            "bm25_score": 17.482991,
+            "rrf_score": 0.032787,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "biz-006",
+            "snippet": "标准版与专业版仅支持公有云 SaaS 部署，开通账号后即可使用，无需自行准备服务器；X200-Lite 型号仅用于公有云托管环境。",
+            "is_relevant": true,
+            "dense_score": 0.6622,
+            "bm25_score": 12.788393,
+            "rrf_score": 0.032258,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "biz-005",
+            "snippet": "私有化部署仅面向企业版开放，推荐服务器型号为 X100-Pro，最低配置要求 8 核 CPU、16GB 内存与 200GB 磁盘空间。",
+            "is_relevant": true,
+            "dense_score": 0.5846,
+            "bm25_score": 8.77046,
+            "rrf_score": 0.031746,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          }
+        ],
+        "hybrid_rrf_rerank": [
+          {
+            "rank": 1,
+            "id": "biz-036",
+            "snippet": "X100-Pro 是本地推理服务器型号，X200-Lite 是公有云托管节点型号。",
+            "is_relevant": false,
+            "dense_score": 0.7326,
+            "bm25_score": 17.482991,
+            "rrf_score": 0.032787,
+            "rerank_score": 6.7383,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "biz-006",
+            "snippet": "标准版与专业版仅支持公有云 SaaS 部署，开通账号后即可使用，无需自行准备服务器；X200-Lite 型号仅用于公有云托管环境。",
+            "is_relevant": true,
+            "dense_score": 0.6622,
+            "bm25_score": 12.788393,
+            "rrf_score": 0.032258,
+            "rerank_score": 4.9805,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "biz-005",
+            "snippet": "私有化部署仅面向企业版开放，推荐服务器型号为 X100-Pro，最低配置要求 8 核 CPU、16GB 内存与 200GB 磁盘空间。",
+            "is_relevant": true,
+            "dense_score": 0.5846,
+            "bm25_score": 8.77046,
+            "rrf_score": 0.031746,
+            "rerank_score": 1.5781,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          }
+        ],
+        "dense": [
+          {
+            "rank": 1,
+            "id": "biz-036",
+            "snippet": "X100-Pro 是本地推理服务器型号，X200-Lite 是公有云托管节点型号。",
+            "is_relevant": false,
+            "dense_score": 0.7326,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "biz-006",
+            "snippet": "标准版与专业版仅支持公有云 SaaS 部署，开通账号后即可使用，无需自行准备服务器；X200-Lite 型号仅用于公有云托管环境。",
+            "is_relevant": true,
+            "dense_score": 0.6622,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "biz-005",
+            "snippet": "私有化部署仅面向企业版开放，推荐服务器型号为 X100-Pro，最低配置要求 8 核 CPU、16GB 内存与 200GB 磁盘空间。",
+            "is_relevant": true,
+            "dense_score": 0.5846,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          }
+        ],
+        "bm25": [
+          {
+            "rank": 1,
+            "id": "biz-036",
+            "snippet": "X100-Pro 是本地推理服务器型号，X200-Lite 是公有云托管节点型号。",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 17.482991,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "biz-006",
+            "snippet": "标准版与专业版仅支持公有云 SaaS 部署，开通账号后即可使用，无需自行准备服务器；X200-Lite 型号仅用于公有云托管环境。",
+            "is_relevant": true,
+            "dense_score": null,
+            "bm25_score": 12.788393,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "biz-005",
+            "snippet": "私有化部署仅面向企业版开放，推荐服务器型号为 X100-Pro，最低配置要求 8 核 CPU、16GB 内存与 200GB 磁盘空间。",
+            "is_relevant": true,
+            "dense_score": null,
+            "bm25_score": 8.77046,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "hard_query",
+      "title": "难例：相关文档排名靠后",
+      "query_id": "q010",
+      "query": "专业版退款时已经产生了通话，钱怎么退？通话时长又是怎么计费的？",
+      "category": "跨段落信息定位",
+      "relevant_doc_ids": [
+        "biz-003",
+        "biz-021"
+      ],
+      "relevant_docs": [
+        {
+          "id": "biz-003",
+          "snippet": "专业版购买后 7 天内可申请退款；若已产生通话用量，则按实际用量扣除后退还差额，退款在 5 个工作日内到账。"
+        },
+        {
+          "id": "biz-021",
+          "snippet": "专业版按通话分钟数计费，不足 1 分钟按 1 分钟计算；每月 1 日生成上月账单。"
+        }
+      ],
+      "diagnosis": "按首个相关文档排名挑选的难例，用于检查检索链路短板。",
+      "first_relevant_rank": {
+        "dense": 1,
+        "bm25": 1,
+        "hybrid_rrf": 1,
+        "hybrid_rrf_rerank": 1
+      },
+      "top_results": {
+        "hybrid_rrf": [
+          {
+            "rank": 1,
+            "id": "biz-003",
+            "snippet": "专业版购买后 7 天内可申请退款；若已产生通话用量，则按实际用量扣除后退还差额，退款在 5 个工作日内到账。",
+            "is_relevant": true,
+            "dense_score": 0.8137,
+            "bm25_score": 10.193544,
+            "rrf_score": 0.032787,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "biz-021",
+            "snippet": "专业版按通话分钟数计费，不足 1 分钟按 1 分钟计算；每月 1 日生成上月账单。",
+            "is_relevant": true,
+            "dense_score": 0.7308,
+            "bm25_score": 7.980112,
+            "rrf_score": 0.032258,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "biz-025",
+            "snippet": "专业版订阅价格为每月 599 元，包含 10000 分钟通话额度，超出部分按每分钟 0.08 元计费。",
+            "is_relevant": false,
+            "dense_score": 0.6714,
+            "bm25_score": 7.80199,
+            "rrf_score": 0.031258,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          }
+        ],
+        "hybrid_rrf_rerank": [
+          {
+            "rank": 1,
+            "id": "biz-003",
+            "snippet": "专业版购买后 7 天内可申请退款；若已产生通话用量，则按实际用量扣除后退还差额，退款在 5 个工作日内到账。",
+            "is_relevant": true,
+            "dense_score": 0.8137,
+            "bm25_score": 10.193544,
+            "rrf_score": 0.032787,
+            "rerank_score": 4.4492,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "biz-021",
+            "snippet": "专业版按通话分钟数计费，不足 1 分钟按 1 分钟计算；每月 1 日生成上月账单。",
+            "is_relevant": true,
+            "dense_score": 0.7308,
+            "bm25_score": 7.980112,
+            "rrf_score": 0.032258,
+            "rerank_score": 2.7832,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "biz-025",
+            "snippet": "专业版订阅价格为每月 599 元，包含 10000 分钟通话额度，超出部分按每分钟 0.08 元计费。",
+            "is_relevant": false,
+            "dense_score": 0.6714,
+            "bm25_score": 7.80199,
+            "rrf_score": 0.031258,
+            "rerank_score": 1.3945,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          }
+        ],
+        "dense": [
+          {
+            "rank": 1,
+            "id": "biz-003",
+            "snippet": "专业版购买后 7 天内可申请退款；若已产生通话用量，则按实际用量扣除后退还差额，退款在 5 个工作日内到账。",
+            "is_relevant": true,
+            "dense_score": 0.8137,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "biz-021",
+            "snippet": "专业版按通话分钟数计费，不足 1 分钟按 1 分钟计算；每月 1 日生成上月账单。",
+            "is_relevant": true,
+            "dense_score": 0.7308,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "biz-004",
+            "snippet": "企业版退款需要联系专属客户经理提交书面申请，审核通过后 10 个工作日内到账。",
+            "is_relevant": false,
+            "dense_score": 0.689,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          }
+        ],
+        "bm25": [
+          {
+            "rank": 1,
+            "id": "biz-003",
+            "snippet": "专业版购买后 7 天内可申请退款；若已产生通话用量，则按实际用量扣除后退还差额，退款在 5 个工作日内到账。",
+            "is_relevant": true,
+            "dense_score": null,
+            "bm25_score": 10.193544,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "biz-021",
+            "snippet": "专业版按通话分钟数计费，不足 1 分钟按 1 分钟计算；每月 1 日生成上月账单。",
+            "is_relevant": true,
+            "dense_score": null,
+            "bm25_score": 7.980112,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "biz-025",
+            "snippet": "专业版订阅价格为每月 599 元，包含 10000 分钟通话额度，超出部分按每分钟 0.08 元计费。",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 7.80199,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

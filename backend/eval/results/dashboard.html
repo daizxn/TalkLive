@@ -1,0 +1,1502 @@
+<title>TalkLive RAG 评测图表</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="TalkLive RAG 检索与精排评测图表：对比 Dense、BM25、Hybrid + RRF 与 BGE-Reranker-v2-m3 在 DuRetrieval 与中文业务模板上的消融指标、分阶段延迟、索引耗时、显存占用及分数阈值分布。页面含可悬停图表与对应数据表，支持深浅色主题。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+  :root {
+    --bg: #f3f5f7;
+    --surface: #ffffff;
+    --surface-2: #f7f8fa;
+    --ink: #191919;
+    --ink-2: #59606a;
+    --ink-3: #858c96;
+    --border: rgba(11, 11, 11, 0.10);
+    --grid: #e7e9ec;
+    --axis: #bfc4cb;
+    --series-1: #257de0;
+    --series-2: #f47230;
+    --neutral-mark: #cfd5dd;
+    --ref: #666b73;
+    --accent-wash: rgba(37, 125, 224, 0.08);
+    --meter-track: #dbe9fb;
+    --table-head: #f2f4f7;
+    --tip-bg: #191919;
+    --tip-fg: #ffffff;
+    --tip-2: #c9cdd4;
+    --tip-border: rgba(255, 255, 255, 0.14);
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    --font-display: "Space Grotesk", "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --font-body: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    --font-data: "Space Grotesk", "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #0b0b0b;
+      --surface: #191919;
+      --surface-2: #202020;
+      --ink: #efefef;
+      --ink-2: #a6abb3;
+      --ink-3: #7d838c;
+      --border: rgba(255, 255, 255, 0.10);
+      --grid: #2e2e2e;
+      --axis: #474747;
+      --series-1: #338ced;
+      --series-2: #e76624;
+      --neutral-mark: #3c444f;
+      --ref: #9c9c9c;
+      --accent-wash: rgba(51, 140, 237, 0.14);
+      --meter-track: #17314f;
+      --table-head: #232323;
+      --tip-bg: #efefef;
+      --tip-fg: #191919;
+      --tip-2: #565c65;
+      --tip-border: rgba(11, 11, 11, 0.12);
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0b0b0b;
+    --surface: #191919;
+    --surface-2: #202020;
+    --ink: #efefef;
+    --ink-2: #a6abb3;
+    --ink-3: #7d838c;
+    --border: rgba(255, 255, 255, 0.10);
+    --grid: #2e2e2e;
+    --axis: #474747;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --neutral-mark: #3c444f;
+    --ref: #9c9c9c;
+    --accent-wash: rgba(51, 140, 237, 0.14);
+    --meter-track: #17314f;
+    --table-head: #232323;
+    --tip-bg: #efefef;
+    --tip-fg: #191919;
+    --tip-2: #565c65;
+    --tip-border: rgba(11, 11, 11, 0.12);
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 1.55;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: clamp(22px, 4vw, 48px);
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 1080px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(28px, 4vw, 44px);
+    min-width: 0;
+  }
+  h1, h2, h3 { margin: 0; font-family: var(--font-display); font-weight: 600; letter-spacing: -0.015em; text-wrap: balance; }
+  p { margin: 0; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.93em; }
+  .page-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.9fr);
+    gap: clamp(18px, 3vw, 40px);
+    align-items: end;
+    padding-bottom: 22px;
+    border-bottom: 1px solid var(--border);
+  }
+  .eyebrow {
+    font-family: var(--font-display);
+    font-size: 11px;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin-bottom: 10px;
+  }
+  h1 { font-size: clamp(28px, 4.4vw, 42px); line-height: 1.08; }
+  .lede { margin-top: 12px; color: var(--ink-2); max-width: 62ch; font-size: 14.5px; }
+  .meta-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 18px;
+    margin: 0;
+  }
+  .meta-list div { min-width: 0; }
+  .meta-list dt { font-size: 11px; color: var(--ink-3); margin-bottom: 2px; }
+  .meta-list dd { margin: 0; font-size: 12.5px; color: var(--ink-2); overflow-wrap: anywhere; }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+    gap: 12px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 15px 17px 16px;
+    min-width: 0;
+  }
+  .kpi-label { font-size: 11.5px; color: var(--ink-2); }
+  .kpi-value {
+    font-family: var(--font-display);
+    font-size: clamp(24px, 3vw, 31px);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    margin-top: 5px;
+  }
+  .kpi-unit { font-size: 0.55em; font-weight: 500; color: var(--ink-2); margin-left: 4px; letter-spacing: 0; }
+  .kpi-sub { margin-top: 5px; font-size: 11.5px; color: var(--ink-2); line-height: 1.45; overflow-wrap: anywhere; }
+  section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .section-head { display: flex; flex-direction: column; gap: 6px; }
+  .section-head h2 { font-size: clamp(19px, 2.3vw, 23px); }
+  .section-head p { color: var(--ink-2); max-width: 72ch; font-size: 13.5px; }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: clamp(16px, 2.3vw, 24px);
+    min-width: 0;
+  }
+  .card-head { display: flex; flex-direction: column; gap: 4px; }
+  .card-head h3 { font-size: 15.5px; }
+  .card-head p { font-size: 12.5px; color: var(--ink-2); max-width: 68ch; }
+  .chart { width: 100%; min-width: 0; margin-top: 14px; }
+  .chart svg { display: block; width: 100%; max-width: 100%; }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-top: 12px;
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .legend-swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .swatch-s1 { background: var(--series-1); }
+  .swatch-s2 { background: var(--series-2); }
+  .legend-line { display: inline-block; width: 20px; border-top: 1.5px dashed var(--ref); }
+  .callout {
+    border-left: 2px solid var(--series-1);
+    background: var(--accent-wash);
+    border-radius: 0 8px 8px 0;
+    padding: 10px 14px;
+    font-size: 12.5px;
+    color: var(--ink-2);
+    line-height: 1.55;
+  }
+  .callout strong { color: var(--ink); font-weight: 600; }
+  .callout-list { display: flex; flex-direction: column; gap: 10px; }
+  .stage-callout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--grid);
+  }
+  .stage-callout .num {
+    font-family: var(--font-display);
+    font-size: 23px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .stage-callout .txt { font-size: 12.5px; color: var(--ink-2); }
+  .mini-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+    gap: 10px 16px;
+    margin-top: 13px;
+    padding-top: 12px;
+    border-top: 1px solid var(--grid);
+  }
+  .mini-label { font-size: 11.5px; color: var(--ink-2); }
+  .mini-value { font-family: var(--font-data); font-size: 17px; font-weight: 600; letter-spacing: -0.01em; margin-top: 1px; }
+  .mini-note { font-size: 11px; color: var(--ink-3); }
+  .meter-block { margin-top: 14px; }
+  .meter-head { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--ink-2); margin-bottom: 7px; }
+  .meter { height: 10px; border-radius: 999px; background: var(--meter-track); overflow: hidden; }
+  .meter-fill { height: 100%; border-radius: 999px; background: var(--series-1); }
+  .table-view {
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .table-view summary {
+    cursor: pointer;
+    color: var(--ink-2);
+    font-size: 12px;
+    width: fit-content;
+    border-radius: 4px;
+  }
+  .table-view summary:hover { color: var(--ink); }
+  .table-view summary:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+  .table-caption { font-size: 11.5px; color: var(--ink-3); margin: 12px 0 6px; }
+  .table-scroll { width: 100%; overflow-x: auto; margin-top: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 11.5px; }
+  th, td { padding: 6px 9px; border-bottom: 1px solid var(--grid); text-align: left; vertical-align: top; }
+  th { color: var(--ink-2); font-weight: 500; background: var(--table-head); white-space: nowrap; }
+  td { color: var(--ink); white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--font-data); }
+  td.wrap { white-space: normal; min-width: 190px; line-height: 1.45; }
+  .footer {
+    border-top: 1px solid var(--border);
+    padding-top: 18px;
+    color: var(--ink-2);
+    font-size: 12px;
+  }
+  .footer h2 { font-size: 14px; color: var(--ink); margin-bottom: 8px; }
+  .footnotes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+  .footnotes li { line-height: 1.55; }
+
+  #tooltip {
+    position: fixed;
+    z-index: 999;
+    pointer-events: none;
+    max-width: min(280px, calc(100vw - 16px));
+    background: var(--tip-bg);
+    color: var(--tip-fg);
+    border: 1px solid var(--tip-border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    box-shadow: var(--shadow);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  #tooltip[hidden] { display: none; }
+  .tip-value { font-family: var(--font-display); font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+  .tip-title { color: var(--tip-2); font-size: 11.5px; margin-top: 2px; overflow-wrap: anywhere; }
+  .tip-detail { color: var(--tip-2); font-size: 11px; margin-top: 4px; overflow-wrap: anywhere; }
+
+  svg text { font-family: var(--font-body); }
+  .svg-title { font-family: var(--font-display); font-size: 12.5px; font-weight: 600; fill: var(--ink); }
+  .svg-subtitle { font-size: 11px; fill: var(--ink-2); }
+  .svg-row-label { font-size: 11.5px; fill: var(--ink-2); }
+  .svg-value-label { font-family: var(--font-data); font-size: 12px; font-weight: 600; fill: var(--ink); }
+  .svg-axis-label { font-size: 10.5px; fill: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .svg-threshold-label { font-size: 11px; fill: var(--ink-2); font-weight: 500; }
+  .gridline { stroke: var(--grid); stroke-width: 1; }
+  .axisline { stroke: var(--axis); stroke-width: 1; }
+  .rowtrack { stroke: var(--grid); stroke-width: 1; }
+  .refline { stroke: var(--ref); stroke-width: 1.5; stroke-dasharray: 6 4; fill: none; }
+  .fill-s1 { fill: var(--series-1); }
+  .fill-s2 { fill: var(--series-2); }
+  .fill-neutral { fill: var(--neutral-mark); }
+  .stroke-s1 { stroke: var(--series-1); }
+  .stroke-s2 { stroke: var(--series-2); }
+  .dot-shape { stroke: var(--surface); stroke-width: 2; }
+  .fill-s1.dot-shape { fill: var(--series-1); }
+  .fill-s2.dot-shape { fill: var(--series-2); }
+  .range-line { stroke-width: 2; stroke-linecap: round; opacity: 0.55; fill: none; }
+  .hit { fill: transparent; }
+  .mark { outline: none; cursor: default; }
+  .mark:focus-visible .bar-shape,
+  .mark.is-active .bar-shape { stroke: var(--ink); stroke-width: 1.25; }
+  .mark:focus-visible .box-shape,
+  .mark.is-active .box-shape { stroke: var(--ink); stroke-width: 1.25; }
+  .mark:focus-visible .dot-shape,
+  .mark.is-active .dot-shape { stroke: var(--ink); stroke-width: 2; }
+  .mark:focus-visible .hit-outline,
+  .mark.is-active .hit-outline { stroke: var(--series-1); stroke-width: 1.5; fill: none; }
+
+  @media (max-width: 720px) {
+    .page-header { grid-template-columns: minmax(0, 1fr); align-items: start; }
+    .meta-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 460px) {
+    .meta-list { grid-template-columns: minmax(0, 1fr); }
+    .kpi-value { font-size: 26px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { scroll-behavior: auto !important; }
+  }
+</style>
+
+<div class="wrap">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">TalkLive · RAG Evaluation</p>
+      <h1>TalkLive RAG 评测图表</h1>
+      <p class="lede">同一份索引、同一批中文查询下的四组消融：Dense、BM25、Hybrid + RRF 与 Reranker 精排。主基准为 DuRetrieval 抽样 1000 篇 / 150 问，另附本地中文业务模板 38 篇 / 18 问。</p>
+      <div class="chips">
+        <span class="chip">BAAI/bge-m3</span>
+        <span class="chip">BAAI/bge-reranker-v2-m3</span>
+        <span class="chip">Chroma · cosine</span>
+        <span class="chip">RTX 4060 Laptop · 8 GB</span>
+      </div>
+    </div>
+    <dl class="meta-list">
+      <div><dt>主基准</dt><dd>DuRetrieval · dev · seed 42</dd></div>
+      <div><dt>业务模板</dt><dd>38 篇 · 18 问 · 5 条无答案</dd></div>
+      <div><dt>候选上限</dt><dd>Dense / BM25 / RRF Top 20</dd></div>
+      <div><dt>评测日期</dt><dd>2026-12-22</dd></div>
+    </dl>
+  </header>
+
+  <div class="kpi-row" aria-label="核心结果">
+    <div class="kpi">
+      <div class="kpi-label">主基准最佳 NDCG@10</div>
+      <div class="kpi-value" id="kpi-best">—</div>
+      <div class="kpi-sub" id="kpi-best-sub">—</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">完整链路平均延迟</div>
+      <div class="kpi-value" id="kpi-lat">—</div>
+      <div class="kpi-sub" id="kpi-lat-sub">—</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">1000 篇索引耗时</div>
+      <div class="kpi-value" id="kpi-index">—</div>
+      <div class="kpi-sub" id="kpi-index-sub">—</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">GPU 峰值显存</div>
+      <div class="kpi-value" id="kpi-vram">—</div>
+      <div class="kpi-sub" id="kpi-vram-sub">—</div>
+    </div>
+  </div>
+
+  <section aria-labelledby="quality-title">
+    <div class="section-head">
+      <h2 id="quality-title">检索质量消融</h2>
+      <p>四组方法共享同一份临时 Chroma 索引与同一批查询。DuRetrieval 使用二值相关性 qrels；业务模板的 5 条无答案查询不参与 Recall / NDCG 平均，仅用于拒答阈值观察。</p>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h3>DuRetrieval 主基准 · Recall 与 NDCG</h3>
+        <p>150 条可作答查询。单系列横向条形，越长越好；悬停查看数值，展开数据表查看全部指标。</p>
+      </div>
+      <div class="chart" id="chart-quality-du" role="group" aria-label="DuRetrieval 四组消融方法的 Recall@3、Recall@5、Recall@10 与 NDCG@10 对比"></div>
+      <details class="table-view" id="tbl-quality-du"><summary>查看完整指标表</summary></details>
+    </div>
+    <div class="callout" id="du-sampling-note"></div>
+    <div class="card">
+      <div class="card-head">
+        <h3>中文业务模板 · MRR 与 NDCG</h3>
+        <p>13 条可作答查询。Recall 已饱和到 1.0000，MRR@10 与 NDCG@10 更能区分排序质量。</p>
+      </div>
+      <div class="chart" id="chart-quality-biz" role="group" aria-label="中文业务模板四组消融方法的 MRR@10 与 NDCG@10 对比"></div>
+      <details class="table-view" id="tbl-quality-biz"><summary>查看完整指标表</summary></details>
+    </div>
+  </section>
+
+  <section aria-labelledby="latency-title">
+    <div class="section-head">
+      <h2 id="latency-title">延迟与瓶颈</h2>
+      <p>逐阶段在 GPU 同步边界内计时，查询向量在各消融组间复用；模型加载、预热与首轮推理不计入查询延迟。DuRetrieval 的段落更长，Reranker 开销明显高于短文本业务集。</p>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <h3>DuRetrieval · 端到端平均延迟</h3>
+          <p>单位毫秒。蓝色为完整链路，灰色为其它消融链路；悬停查看 P50 / P95 / P99。</p>
+        </div>
+        <div class="chart" id="chart-lat-e2e" role="group" aria-label="DuRetrieval 四条查询链路的端到端平均延迟对比"></div>
+        <details class="table-view" id="tbl-lat-e2e"><summary>查看延迟分布表</summary></details>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>完整链路 · 分阶段平均延迟</h3>
+          <p>不含 Reranker 的各阶段；横轴为线性刻度，数值直接标在条形末端。</p>
+        </div>
+        <div class="chart" id="chart-lat-stages" role="group" aria-label="Query Embedding、Dense、BM25 与 RRF 融合阶段的平均延迟对比"></div>
+        <div class="stage-callout">
+          <span class="num" id="stage-rerank-value">—</span>
+          <span class="txt" id="stage-rerank-text">—</span>
+        </div>
+        <details class="table-view" id="tbl-lat-stages"><summary>查看分阶段延迟表</summary></details>
+      </div>
+    </div>
+    <div class="callout" id="biz-latency-note"></div>
+  </section>
+
+  <section aria-labelledby="index-title">
+    <div class="section-head">
+      <h2 id="index-title">索引构建与资源</h2>
+      <p>主基准 1000 篇文档的建库耗时构成与运行占用；Embedding 预热、jieba 初始化与查询预热单独统计，不计入索引耗时。</p>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <h3>DuRetrieval · 索引构建耗时</h3>
+          <p>总耗时 31.7 s；Embedding 占绝大部分，Chroma 与 BM25 相对很小。</p>
+        </div>
+        <div class="chart" id="chart-indexing" role="group" aria-label="Embedding、Chroma 写入与 BM25 建索引耗时对比"></div>
+        <div class="mini-stats">
+          <div><div class="mini-label">Embedding 吞吐</div><div class="mini-value" id="idx-emb-rate">—</div><div class="mini-note">batch 16 · BGE-M3</div></div>
+          <div><div class="mini-label">Chroma 写入</div><div class="mini-value" id="idx-chroma-rate">—</div><div class="mini-note">batch 256 · 4 批</div></div>
+          <div><div class="mini-label">BM25 建索引</div><div class="mini-value" id="idx-bm25-time">—</div><div class="mini-note">含 Chroma 导出文档</div></div>
+        </div>
+        <details class="table-view" id="tbl-indexing"><summary>查看索引构建表</summary></details>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>运行资源占用</h3>
+          <p>GPU 显存为 reserved 峰值占总量比例；同时记录进程 RSS 与显存 allocated 峰值。</p>
+        </div>
+        <div class="meter-block">
+          <div class="meter-head">
+            <span>GPU 显存保留峰值</span>
+            <span id="vram-meter-label">—</span>
+          </div>
+          <div class="meter" role="img" id="vram-meter" aria-label="GPU 显存占用">
+            <div class="meter-fill" id="vram-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="mini-stats">
+          <div><div class="mini-label">阶段峰值 RSS</div><div class="mini-value" id="rss-peak">—</div><div class="mini-note">psutil 采样（索引 + 查询）</div></div>
+          <div><div class="mini-label">进程峰值 RSS</div><div class="mini-value" id="rss-process">—</div><div class="mini-note">ru_maxrss（含数据加载）</div></div>
+          <div><div class="mini-label">GPU allocated 峰值</div><div class="mini-value" id="gpu-alloc">—</div><div class="mini-note">torch.cuda.max_memory_allocated</div></div>
+        </div>
+        <details class="table-view" id="tbl-resources"><summary>查看资源表</summary></details>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="scores-title">
+    <div class="section-head">
+      <h2 id="scores-title">分数分布与阈值</h2>
+      <p>统计范围是各查询召回候选中的文档对；未被 qrels 标注为相关的候选计为非相关。<code>rerank_score</code> 是 BGE-Reranker-v2-m3 的原始相关性分值（logit），仅用于排序与阈值观察，不是概率。</p>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h3>DuRetrieval · 文档级分值分布</h3>
+        <p>区间线为 P10–P90，色块为 P25–P75，圆点为中位数；虚线为文档级最佳 F1 阈值。</p>
+      </div>
+      <div class="legend">
+        <span class="legend-item"><span class="legend-swatch swatch-s1"></span>相关文档</span>
+        <span class="legend-item"><span class="legend-swatch swatch-s2"></span>非相关文档</span>
+        <span class="legend-item"><span class="legend-line"></span>最佳 F1 阈值</span>
+      </div>
+      <div class="chart" id="chart-scores-du" role="group" aria-label="DuRetrieval 中 dense_score 与 rerank_score 在相关与非相关文档上的分位数分布"></div>
+      <details class="table-view" id="tbl-scores-du"><summary>查看分布与阈值表</summary></details>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h3>业务模板 · Query Top1 Rerank 分值</h3>
+        <p>按查询统计 Rerank 第一名分值。5 条无答案样本与 13 条有答案样本；虚线为小样本下的参考阈值。</p>
+      </div>
+      <div class="legend">
+        <span class="legend-item"><span class="legend-swatch swatch-s1"></span>有答案查询</span>
+        <span class="legend-item"><span class="legend-swatch swatch-s2"></span>无答案 / 干扰题</span>
+        <span class="legend-item"><span class="legend-line"></span>Top1 参考阈值</span>
+      </div>
+      <div class="chart" id="chart-scores-biz" role="group" aria-label="业务模板 18 条查询的 Top1 Rerank 分值散点图"></div>
+      <div class="callout callout-list" style="margin-top: 14px;">
+        <div id="biz-top1-note"></div>
+      </div>
+      <details class="table-view" id="tbl-scores-biz"><summary>查看 18 条查询明细</summary></details>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <h2>口径与注意事项</h2>
+    <ul class="footnotes">
+      <li>Recall@k 命中相关文档数 / 该查询全部相关文档数；Hit Rate@k 为 Top-k 是否命中至少一篇相关文档；MRR@10、NDCG@10 按 Top-10 计算。</li>
+      <li>DuRetrieval 抽样里唯一相关文档占比偏高，Recall 容易偏饱和；建议增大 <code>--max-docs</code> 增加干扰文档后复核。</li>
+      <li>业务模板的无答案样本仅 5 条，Query Top1 阈值只作方向性参考，上线前应扩充无答案负样本再校准。</li>
+      <li>每次评测使用独立临时 Chroma 目录与随机 collection，结束后自动删除，不读写业务向量库。</li>
+      <li>数据来源：<code>backend/eval/results/duretrieval-1000d-150q</code>、<code>backend/eval/results/business</code>。</li>
+    </ul>
+  </footer>
+</div>
+
+<div id="tooltip" role="tooltip" hidden></div>
+
+<script>
+const DATA = {"meta":{"generated_at":"2026-12-22T13:21:42.013537+00:00","du":{"generated_at":"2026-12-22T13:12:48.433744+00:00","environment":{"python":"3.12.16","platform":"Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.43","cpu_model":"AMD Ryzen 7 7735H with Radeon Graphics","cpu_count":16,"total_ram_gb":15.24,"gpu":{"available":true,"device":"NVIDIA GeForce RTX 4060 Laptop GPU","total_vram_mb":8187.5,"torch_cuda_version":"13.5"},"packages":{"torch":"2.16.0+cu135","chromadb":"1.5.9","FlagEmbedding":"1.4.2","transformers":"5.27.1","jieba":"0.42.1","numpy":"2.5.5","datasets":"5.2.0","pyarrow":"26.0.1"}},"dataset":{"name":"duretrieval","documents":1000,"queries":150,"answerable_queries":150,"no_answer_queries":0,"meta":{"source":"mteb/DuRetrieval（纯中文检索基准，dev split）","description":"DuReader_retrieval 中文阅读理解式段落检索基准；二值相关性 qrels","total_documents_available":100001,"total_queries_available":2000,"positive_doc_assignments":768,"unique_positive_docs":767,"selected_distractor_docs":233,"seed":42,"max_docs":1000,"max_queries":150}},"config":{"dataset":"duretrieval","max_docs":1000,"max_queries":150,"top_k":20,"metric_cutoffs":[3,5,10,20],"skip_rerank":false,"seed":42,"output_dir":"/home/daizxn/coding/TalkLive/backend/eval/results/duretrieval-1000d-150q","retrieval_settings":{"dense_top_k":20,"bm25_top_k":20,"fusion_top_k":20,"rerank_top_k":20,"rrf_k":60,"min_score":0.0,"reranker_enabled":true,"embedding_provider":"bge","embedding_model":"BAAI/bge-m3","embedding_device":"cuda:0","embedding_batch_size":16,"reranker_model":"BAAI/bge-reranker-v2-m3","reranker_device":"cuda:0","reranker_batch_size":16,"reranker_max_length":512,"chroma_distance":"cosine"}},"notes":["rerank_score 为 BGE-Reranker-v2-m3 原始相关性分值（logit），仅用于排序，不是概率或可信度百分比。","Dense/RRF/端到端延迟为逐阶段同步计时；查询向量在各消融组间复用。","无答案查询不计入 Recall/NDCG 等检索指标平均值，单独用于分数分布与阈值观察。","Chroma 使用独立临时持久化目录，评测结束后自动删除，不接触业务向量库。","负样本包含所有未被 qrels 标注为相关的候选（含无答案查询的召回结果）。","抽样语料中唯一相关文档占比 76.7%（767/1000），正样本比例偏高可能使 Recall 偏饱和；建议增大 --max-docs 增加干扰文档后复核。"]},"business":{"generated_at":"2026-12-22T13:10:47.425446+00:00","dataset":{"name":"business","documents":38,"queries":18,"answerable_queries":13,"no_answer_queries":5,"meta":{"source":"本地中文业务模板 JSONL（backend/eval/data/）","description":"4 类中文查询：专有名词/编号、口语化语义改写、跨段落信息定位、知识库无答案/干扰题","total_documents_available":38,"total_queries_available":18,"positive_doc_assignments":18,"unique_positive_docs":16,"selected_distractor_docs":22,"category_counts":{"知识库无答案/干扰题":5,"跨段落信息定位":5,"口语化/语义改写":4,"专有名词/编号查询":4},"seed":42,"max_docs":1000,"max_queries":150}},"config":{"dataset":"business","max_docs":1000,"max_queries":150,"top_k":20,"metric_cutoffs":[3,5,10,20],"skip_rerank":false,"seed":42,"output_dir":"/home/daizxn/coding/TalkLive/backend/eval/results/business","retrieval_settings":{"dense_top_k":20,"bm25_top_k":20,"fusion_top_k":20,"rerank_top_k":20,"rrf_k":60,"min_score":0.0,"reranker_enabled":true,"embedding_provider":"bge","embedding_model":"BAAI/bge-m3","embedding_device":"cuda:0","embedding_batch_size":16,"reranker_model":"BAAI/bge-reranker-v2-m3","reranker_device":"cuda:0","reranker_batch_size":16,"reranker_max_length":512,"chroma_distance":"cosine"}},"notes":["rerank_score 为 BGE-Reranker-v2-m3 原始相关性分值（logit），仅用于排序，不是概率或可信度百分比。","Dense/RRF/端到端延迟为逐阶段同步计时；查询向量在各消融组间复用。","无答案查询不计入 Recall/NDCG 等检索指标平均值，单独用于分数分布与阈值观察。","Chroma 使用独立临时持久化目录，评测结束后自动删除，不接触业务向量库。","负样本包含所有未被 qrels 标注为相关的候选（含无答案查询的召回结果）。"]}},"quality":{"duretrieval":{"order":["dense","bm25","hybrid_rrf","hybrid_rrf_rerank"],"methods":{"dense":{"description":"Dense（bge:BAAI/bge-m3 + Chroma，Top 20）","metrics":{"recall@3":0.655673,"hit_rate@3":1.0,"recall@5":0.866355,"hit_rate@5":1.0,"recall@10":0.975817,"hit_rate@10":1.0,"recall@20":0.992462,"hit_rate@20":1.0,"mrr@10":0.988889,"ndcg@10":0.981915,"evaluated_queries":150,"no_answer_skipped":0,"missing_rankings":0}},"bm25":{"description":"BM25（jieba 中文分词，Top 20）","metrics":{"recall@3":0.555141,"hit_rate@3":0.94,"recall@5":0.715799,"hit_rate@5":0.94,"recall@10":0.810318,"hit_rate@10":0.953333,"recall@20":0.848193,"hit_rate@20":0.96,"mrr@10":0.92,"ndcg@10":0.829674,"evaluated_queries":150,"no_answer_skipped":0,"missing_rankings":0}},"hybrid_rrf":{"description":"Hybrid Dense+BM25 → RRF（k=60，Top 20）","metrics":{"recall@3":0.634006,"hit_rate@3":0.986667,"recall@5":0.822506,"hit_rate@5":1.0,"recall@10":0.955153,"hit_rate@10":1.0,"recall@20":0.988815,"hit_rate@20":1.0,"mrr@10":0.969667,"ndcg@10":0.943466,"evaluated_queries":150,"no_answer_skipped":0,"missing_rankings":0}},"hybrid_rrf_rerank":{"description":"Hybrid + RRF + Reranker（BAAI/bge-reranker-v2-m3，Top 20）","metrics":{"recall@3":0.638451,"hit_rate@3":0.986667,"recall@5":0.861077,"hit_rate@5":0.993333,"recall@10":0.964531,"hit_rate@10":0.993333,"recall@20":0.988815,"hit_rate@20":1.0,"mrr@10":0.969444,"ndcg@10":0.961961,"evaluated_queries":150,"no_answer_skipped":0,"missing_rankings":0}}}},"business":{"order":["dense","bm25","hybrid_rrf","hybrid_rrf_rerank"],"methods":{"dense":{"description":"Dense（bge:BAAI/bge-m3 + Chroma，Top 20）","metrics":{"recall@3":1.0,"hit_rate@3":1.0,"recall@5":1.0,"hit_rate@5":1.0,"recall@10":1.0,"hit_rate@10":1.0,"recall@20":1.0,"hit_rate@20":1.0,"mrr@10":0.923077,"ndcg@10":0.948027,"evaluated_queries":13,"no_answer_skipped":5,"missing_rankings":0}},"bm25":{"description":"BM25（jieba 中文分词，Top 20）","metrics":{"recall@3":0.730769,"hit_rate@3":0.769231,"recall@5":0.846154,"hit_rate@5":0.846154,"recall@10":0.846154,"hit_rate@10":0.846154,"recall@20":0.846154,"hit_rate@20":0.846154,"mrr@10":0.707692,"ndcg@10":0.735504,"evaluated_queries":13,"no_answer_skipped":5,"missing_rankings":0}},"hybrid_rrf":{"description":"Hybrid Dense+BM25 → RRF（k=60，Top 20）","metrics":{"recall@3":1.0,"hit_rate@3":1.0,"recall@5":1.0,"hit_rate@5":1.0,"recall@10":1.0,"hit_rate@10":1.0,"recall@20":1.0,"hit_rate@20":1.0,"mrr@10":0.871795,"ndcg@10":0.909566,"evaluated_queries":13,"no_answer_skipped":5,"missing_rankings":0}},"hybrid_rrf_rerank":{"description":"Hybrid + RRF + Reranker（BAAI/bge-reranker-v2-m3，Top 20）","metrics":{"recall@3":1.0,"hit_rate@3":1.0,"recall@5":1.0,"hit_rate@5":1.0,"recall@10":1.0,"hit_rate@10":1.0,"recall@20":1.0,"hit_rate@20":1.0,"mrr@10":0.923077,"ndcg@10":0.948027,"evaluated_queries":13,"no_answer_skipped":5,"missing_rankings":0}}}}},"latency":{"duretrieval":{"per_query_ms":{"query_embedding":{"count":150,"mean":40.147,"p50":35.149,"p95":63.964,"p99":124.186},"dense_query":{"count":150,"mean":4.287,"p50":3.987,"p95":6.31,"p99":8.445},"bm25_query":{"count":150,"mean":1.951,"p50":1.808,"p95":3.017,"p99":4.288},"rrf_fusion":{"count":150,"mean":0.133,"p50":0.12,"p95":0.233,"p99":0.285},"reranker":{"count":150,"mean":470.183,"p50":497.427,"p95":556.721,"p99":663.756}},"end_to_end_ms":{"dense_e2e":{"count":150,"mean":44.434,"p50":39.09,"p95":68.666,"p99":131.387},"bm25_e2e":{"count":150,"mean":1.951,"p50":1.808,"p95":3.017,"p99":4.288},"hybrid_rrf_e2e":{"count":150,"mean":46.519,"p50":41.146,"p95":71.898,"p99":135.007},"hybrid_rrf_rerank_e2e":{"count":150,"mean":516.702,"p50":538.129,"p95":620.953,"p99":813.359}}},"business":{"per_query_ms":{"query_embedding":{"count":18,"mean":35.859,"p50":35.35,"p95":40.123,"p99":41.764},"dense_query":{"count":18,"mean":3.379,"p50":3.282,"p95":3.917,"p99":4.09},"bm25_query":{"count":18,"mean":0.285,"p50":0.273,"p95":0.387,"p99":0.397},"rrf_fusion":{"count":18,"mean":0.107,"p50":0.093,"p95":0.184,"p99":0.206},"reranker":{"count":18,"mean":90.761,"p50":90.284,"p95":97.67,"p99":100.42}},"end_to_end_ms":{"dense_e2e":{"count":18,"mean":39.238,"p50":38.437,"p95":44.127,"p99":45.182},"bm25_e2e":{"count":18,"mean":0.285,"p50":0.273,"p95":0.387,"p99":0.397},"hybrid_rrf_e2e":{"count":18,"mean":39.63,"p50":38.809,"p95":44.446,"p99":45.554},"hybrid_rrf_rerank_e2e":{"count":18,"mean":130.392,"p50":130.212,"p95":140.74,"p99":142.463}}}},"indexing":{"documents":1000,"chunks":1000,"embedding":{"model":"BAAI/bge-m3","backend":"bge:BAAI/bge-m3","device":"cuda:0","batch_size":16,"total_s":25.469,"chunks_per_s":39.26,"vector_dim":1024},"chroma_write":{"total_s":2.0183,"write_batch_size":256,"batches":4,"chunks_per_s":495.46,"collection":"rag_eval_8802218d46b9","distance":"cosine"},"bm25":{"list_documents_s":0.0187,"build_s":0.9457,"total_s":0.9644,"documents":1000},"total_index_s":28.4518},"indexing_business":{"documents":38,"chunks":38,"embedding":{"model":"BAAI/bge-m3","backend":"bge:BAAI/bge-m3","device":"cuda:0","batch_size":16,"total_s":0.2457,"chunks_per_s":154.67,"vector_dim":1024},"chroma_write":{"total_s":0.5262,"write_batch_size":256,"batches":1,"chunks_per_s":72.22,"collection":"rag_eval_43736ec427a3","distance":"cosine"},"bm25":{"list_documents_s":0.0031,"build_s":0.0041,"total_s":0.0073,"documents":38},"total_index_s":0.7791},"memory":{"baseline_rss_mb":1087.7,"peak_rss_mb":6631.08,"process_peak_rss_mb":6774.71,"current_rss_mb":3548.67,"gpu":{"available":true,"device":"NVIDIA GeForce RTX 4060 Laptop GPU","peak_allocated_mb":2348.32,"peak_reserved_mb":2568.0,"total_vram_mb":8187.5}},"runtime":{"dataset_load_s":0.511,"embedding_warmup_s":6.645,"jieba_warmup_s":0.574,"warmup_s":3.522,"eval_wall_s":118.933},"scores":{"duretrieval":{"dense":{"positive":{"count":754,"mean":0.6781,"median":0.6883,"min":0.3681,"max":0.8633,"p10":0.5638,"p25":0.6325,"p75":0.7382,"p90":0.7724},"negative":{"count":2246,"mean":0.4602,"median":0.4578,"min":0.2912,"max":0.6839,"p10":0.3892,"p25":0.4235,"p75":0.4971,"p90":0.5311},"threshold_analysis":{"best_threshold":0.5617,"precision":0.8892,"recall":0.9045,"f1":0.8968,"positive_pass_rate":0.9045,"negative_pass_rate":0.0378,"method":"score >= threshold","note":"文档级二分类最优 F1 阈值，仅作阈值观察；rerank_score 为原始 logit，非概率"}},"rerank":{"positive":{"count":746,"mean":3.3682,"median":3.6504,"min":-8.6875,"max":10.375,"p10":-0.4346,"p25":1.7563,"p75":5.2881,"p90":6.6895},"negative":{"count":2254,"mean":-6.2213,"median":-6.2422,"min":-11.0469,"max":1.792,"p10":-10.5938,"p25":-8.5605,"p75":-3.9009,"p90":-2.2244},"threshold_analysis":{"best_threshold":-0.3927,"precision":0.9503,"recall":0.8968,"f1":0.9228,"positive_pass_rate":0.8968,"negative_pass_rate":0.0155,"method":"score >= threshold","note":"文档级二分类最优 F1 阈值，仅作阈值观察；rerank_score 为原始 logit，非概率"}}},"business":{"top1_points":[{"id":"q014","query":"你们在成都春熙路有线下体验店吗？","category":"知识库无答案/干扰题","no_answer":true,"rerank_score":-7.2188},{"id":"q013","query":"X100-Pro 和 X200-Lite 分别用于什么部署环境？","category":"跨段落信息定位","no_answer":false,"rerank_score":6.7383},{"id":"q005","query":"我刚买了标准版就后悔了，几天内能退钱？","category":"口语化/语义改写","no_answer":false,"rerank_score":5.0586},{"id":"q010","query":"专业版退款时已经产生了通话，钱怎么退？通话时长又是怎么计费的？","category":"跨段落信息定位","no_answer":false,"rerank_score":4.4492},{"id":"q006","query":"半夜系统突然崩了，有没有人能马上处理？","category":"口语化/语义改写","no_answer":false,"rerank_score":-3.1035},{"id":"q008","query":"公司员工多，不想每个人都输密码登录，有统一登录方案吗？","category":"口语化/语义改写","no_answer":false,"rerank_score":1.3271},{"id":"q017","query":"可以开具美国税务发票 W-8BEN 吗？","category":"知识库无答案/干扰题","no_answer":true,"rerank_score":-4.2852},{"id":"q007","query":"聊天记录怎么导出来保存？","category":"口语化/语义改写","no_answer":false,"rerank_score":1.7266},{"id":"q011","query":"企业版开启 SSO 后，成员还能用手机验证码登录吗？","category":"跨段落信息定位","no_answer":false,"rerank_score":5.2695},{"id":"q016","query":"怎么申请 TalkLive 的软件著作权登记？","category":"知识库无答案/干扰题","no_answer":true,"rerank_score":-2.9258},{"id":"q002","query":"服务工单编号 RMA-2024-001 中的年份代表什么？","category":"专有名词/编号查询","no_answer":false,"rerank_score":6.6719},{"id":"q012","query":"想把超过 180 天的会话记录提前删掉，应该怎么操作，多久生效？","category":"跨段落信息定位","no_answer":false,"rerank_score":3.2305},{"id":"q003","query":"开放 API 的默认限流阈值是多少 QPS？","category":"专有名词/编号查询","no_answer":false,"rerank_score":8.1953},{"id":"q015","query":"TalkLive 的创始人和 CEO 是谁？","category":"知识库无答案/干扰题","no_answer":true,"rerank_score":-3.5547},{"id":"q018","query":"TalkLive 支持在智能手表上运行数字人吗？","category":"知识库无答案/干扰题","no_answer":true,"rerank_score":-2.1191},{"id":"q009","query":"企业版从签约到私有化部署上线，需要经过哪些步骤、大概多久？","category":"跨段落信息定位","no_answer":false,"rerank_score":4.4414},{"id":"q001","query":"私有化部署推荐使用的 X100-Pro 最低需要多少内存？","category":"专有名词/编号查询","no_answer":false,"rerank_score":6.6055},{"id":"q004","query":"AES-256 加密范围覆盖哪些类型的数据？","category":"专有名词/编号查询","no_answer":false,"rerank_score":5.2344}],"top1":{"answerable":{"n_queries":13,"dense_score":{"count":13,"mean":0.7495,"median":0.7759,"min":0.5601,"max":0.8256,"p10":0.6701,"p25":0.7178,"p75":0.7993,"p90":0.8176},"rerank_score":{"count":13,"mean":4.2957,"median":5.0586,"min":-3.1035,"max":8.1953,"p10":1.407,"p25":3.2305,"p75":6.6055,"p90":6.725}},"no_answer":{"n_queries":5,"dense_score":{"count":5,"mean":0.575,"median":0.6133,"min":0.4263,"max":0.6576,"p10":0.4697,"p25":0.5348,"p75":0.643,"p90":0.6518},"rerank_score":{"count":5,"mean":-4.0207,"median":-3.5547,"min":-7.2188,"max":-2.1191,"p10":-6.0453,"p25":-4.2852,"p75":-2.9258,"p90":-2.4418}},"threshold_analysis":{"dense":{"best_threshold":0.6606,"precision":1.0,"recall":0.9231,"f1":0.96,"positive_pass_rate":0.9231,"negative_pass_rate":0.0,"method":"score >= threshold","note":"文档级二分类最优 F1 阈值，仅作阈值观察；rerank_score 为原始 logit，非概率"},"rerank":{"best_threshold":-0.396,"precision":1.0,"recall":0.9231,"f1":0.96,"positive_pass_rate":0.9231,"negative_pass_rate":0.0,"method":"score >= threshold","note":"文档级二分类最优 F1 阈值，仅作阈值观察；rerank_score 为原始 logit，非概率"}}},"dense":{"positive":{"count":18,"mean":0.7268,"median":0.742,"min":0.5601,"max":0.8256,"p10":0.6031,"p25":0.6717,"p75":0.7867,"p90":0.8152},"negative":{"count":342,"mean":0.4655,"median":0.455,"min":0.3036,"max":0.7465,"p10":0.3613,"p25":0.3989,"p75":0.5179,"p90":0.58},"threshold_analysis":{"best_threshold":0.6926,"precision":0.7647,"recall":0.7222,"f1":0.7429,"positive_pass_rate":0.7222,"negative_pass_rate":0.0117,"method":"score >= threshold","note":"文档级二分类最优 F1 阈值，仅作阈值观察；rerank_score 为原始 logit，非概率"}},"rerank":{"positive":{"count":18,"mean":3.3428,"median":3.8359,"min":-3.1035,"max":8.1953,"p10":-0.6065,"p25":1.8589,"p75":5.1904,"p90":6.6254},"negative":{"count":342,"mean":-8.0541,"median":-8.4844,"min":-11.0469,"max":6.7383,"p10":-10.9742,"p25":-10.1484,"p75":-6.9072,"p90":-4.3641},"threshold_analysis":{"best_threshold":1.4863,"precision":0.9375,"recall":0.8333,"f1":0.8824,"positive_pass_rate":0.8333,"negative_pass_rate":0.0029,"method":"score >= threshold","note":"文档级二分类最优 F1 阈值，仅作阈值观察；rerank_score 为原始 logit，非概率"}}}}};
+
+const METHOD_LABELS = {
+  dense: "Dense",
+  bm25: "BM25",
+  hybrid_rrf: "Hybrid + RRF",
+  hybrid_rrf_rerank: "Hybrid + RRF + Reranker",
+};
+const METHOD_SHORT = {
+  dense: "Dense",
+  bm25: "BM25",
+  hybrid_rrf: "Hybrid + RRF",
+  hybrid_rrf_rerank: "Reranker 精排",
+};
+const METHOD_DESCRIPTIONS = {
+  dense: "Dense（BGE-M3 + Chroma，Top 20）",
+  bm25: "BM25（jieba 中文分词，Top 20）",
+  hybrid_rrf: "Hybrid Dense+BM25 → RRF（Top 20）",
+  hybrid_rrf_rerank: "Hybrid + RRF + BGE-Reranker-v2-m3（Top 20）",
+};
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const tooltip = document.getElementById("tooltip");
+
+function svgEl(tag, attrs = {}) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value !== undefined && value !== null) el.setAttribute(key, String(value));
+  }
+  return el;
+}
+function addText(parent, x, y, content, cls, attrs = {}) {
+  const node = svgEl("text", { x, y, class: cls, ...attrs });
+  node.textContent = String(content);
+  parent.appendChild(node);
+  return node;
+}
+function fmt(v, digits = 4) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
+  return Number(v).toFixed(digits);
+}
+function fmtMs(v, digits = 1) {
+  if (v === null || v === undefined) return "—";
+  return `${Number(v).toFixed(digits)} ms`;
+}
+function fmtMsAuto(v) {
+  if (v >= 100) return `${Number(v).toFixed(1)} ms`;
+  return `${Number(v).toFixed(2)} ms`;
+}
+function textWidth(str, size = 12) {
+  let width = 0;
+  for (const ch of String(str)) {
+    const code = ch.codePointAt(0);
+    if (code > 0x2e80) width += size;
+    else if ("MW@#%&".includes(ch)) width += size * 0.82;
+    else if ("ilI1.,:;|!()[]".includes(ch)) width += size * 0.33;
+    else if (" ".includes(ch)) width += size * 0.28;
+    else width += size * 0.58;
+  }
+  return width;
+}
+function createSvg(node, width, height) {
+  node.replaceChildren();
+  const svg = svgEl("svg", {
+    viewBox: `0 0 ${width} ${height}`,
+    width,
+    height,
+    role: "group",
+    "aria-label": node.getAttribute("aria-label") || "图表",
+  });
+  node.appendChild(svg);
+  return svg;
+}
+function roundedRightBarPath(x, y, width, height, radius = 4) {
+  if (width <= 0) return "";
+  const r = Math.max(0, Math.min(radius, width, height / 2));
+  return `M${x},${y} H${x + width - r} Q${x + width},${y} ${x + width},${y + r} V${y + height - r} Q${x + width},${y + height} ${x + width - r},${y + height} H${x} Z`;
+}
+function niceTicks(maxValue, target = 4) {
+  if (!Number.isFinite(maxValue) || maxValue <= 0) return [0, 1];
+  const raw = maxValue / target;
+  const exp = Math.floor(Math.log10(raw));
+  const base = raw / 10 ** exp;
+  const mults = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+  const mult = mults.find((m) => m >= base) || 10;
+  const step = mult * 10 ** exp;
+  const top = Math.ceil(maxValue / step - 1e-9) * step;
+  const ticks = [];
+  for (let v = 0; v <= top + step * 1e-6; v += step) {
+    ticks.push(Number(v.toPrecision(12)));
+  }
+  return ticks;
+}
+function autoTickFormat(ticks) {
+  const step = ticks.length > 1 ? ticks[1] - ticks[0] : 1;
+  const digits = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
+  return (v) => Number(v).toFixed(digits);
+}
+
+function showTooltip(payload, clientX, clientY) {
+  tooltip.replaceChildren();
+  const value = document.createElement("div");
+  value.className = "tip-value";
+  value.textContent = payload.value;
+  tooltip.appendChild(value);
+  if (payload.title) {
+    const title = document.createElement("div");
+    title.className = "tip-title";
+    title.textContent = payload.title;
+    tooltip.appendChild(title);
+  }
+  for (const line of payload.details || []) {
+    const detail = document.createElement("div");
+    detail.className = "tip-detail";
+    detail.textContent = line;
+    tooltip.appendChild(detail);
+  }
+  tooltip.hidden = false;
+  const rect = tooltip.getBoundingClientRect();
+  let left = clientX + 14;
+  let top = clientY - rect.height - 12;
+  if (left + rect.width > window.innerWidth - 8) left = clientX - rect.width - 14;
+  if (left < 8) left = 8;
+  if (top < 8) top = clientY + 16;
+  if (top + rect.height > window.innerHeight - 8) top = window.innerHeight - rect.height - 8;
+  tooltip.style.left = `${left}px`;
+  tooltip.style.top = `${top}px`;
+}
+function hideTooltip() {
+  tooltip.hidden = true;
+}
+function attachTip(mark, payload) {
+  const show = (x, y) => {
+    mark.classList.add("is-active");
+    showTooltip(payload, x, y);
+  };
+  const hide = () => {
+    mark.classList.remove("is-active");
+    hideTooltip();
+  };
+  mark.addEventListener("pointerenter", (event) => show(event.clientX, event.clientY));
+  mark.addEventListener("pointermove", (event) => show(event.clientX, event.clientY));
+  mark.addEventListener("pointerleave", hide);
+  mark.addEventListener("focus", () => {
+    const rect = mark.getBoundingClientRect();
+    show(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  });
+  mark.addEventListener("blur", hide);
+}
+
+function drawBarPanels(node, config) {
+  const width = Math.max(280, Math.round(node.clientWidth || 560));
+  const panels = config.panels;
+  const gapX = 28;
+  const gapY = 22;
+  const cols = config.columns || (panels.length === 2 && width >= 560 ? 2 : panels.length >= 3 && width >= 700 ? 2 : 1);
+  const rowsCount = panels[0].rows.length;
+  const rowHeight = config.rowHeight || 23;
+  const barHeight = config.barHeight || 12;
+  const hasTitle = panels.some((p) => p.title);
+  const titleH = hasTitle ? 21 : 0;
+  const axisH = 22;
+  const panelH = titleH + rowsCount * rowHeight + axisH;
+  const gridRows = Math.ceil(panels.length / cols);
+  const totalH = Math.ceil(gridRows * panelH + (gridRows - 1) * gapY + 4);
+  const svg = createSvg(node, width, totalH);
+
+  let globalLabelW = 0;
+  let globalValueW = 0;
+  for (const panel of panels) {
+    for (const row of panel.rows) {
+      globalLabelW = Math.max(globalLabelW, textWidth(row.label, 11.5) + 14);
+      globalValueW = Math.max(globalValueW, textWidth(row.display, 12) + 12);
+    }
+  }
+  const panelW = (width - gapX * (cols - 1)) / cols;
+
+  panels.forEach((panel, index) => {
+    const col = index % cols;
+    const gridRow = Math.floor(index / cols);
+    const px = col * (panelW + gapX);
+    const py = gridRow * (panelH + gapY);
+    if (panel.title) {
+      addText(svg, px, py + 13, panel.title, "svg-title");
+    }
+    const rowsTop = py + titleH;
+    const plotX = px + globalLabelW;
+    const plotW = Math.max(50, panelW - globalLabelW - globalValueW - 2);
+    const axisY = rowsTop + rowsCount * rowHeight + 2;
+    const ticks = panel.ticks;
+
+    for (const tick of ticks) {
+      const x = plotX + (tick / panel.max) * plotW;
+      svg.appendChild(svgEl("line", { x1: x, y1: rowsTop - 3, x2: x, y2: axisY, class: "gridline" }));
+    }
+    svg.appendChild(svgEl("line", { x1: plotX, y1: rowsTop - 4, x2: plotX, y2: axisY, class: "axisline" }));
+
+    panel.rows.forEach((row, rowIndex) => {
+      const y = rowsTop + rowIndex * rowHeight;
+      const centerY = y + rowHeight / 2;
+      const clamped = Math.max(0, Math.min(panel.max, row.value));
+      const barW = (clamped / panel.max) * plotW;
+      const barY = centerY - barHeight / 2;
+      const g = svgEl("g", {
+        class: "mark",
+        tabindex: "0",
+        role: "img",
+        "aria-label": `${row.tip ? row.tip.title : row.label}：${row.display}`,
+      });
+      g.appendChild(svgEl("rect", { x: px - 2, y, width: panelW + 4, height: rowHeight, class: "hit" }));
+      addText(g, px, centerY + 4, row.label, "svg-row-label");
+      if (barW > 0) {
+        g.appendChild(
+          svgEl("path", {
+            d: roundedRightBarPath(plotX, barY, barW, barHeight, 4),
+            class: `bar-shape fill-${row.colorClass || "s1"}`,
+          })
+        );
+      }
+      addText(g, plotX + barW + 6, centerY + 4, row.display, "svg-value-label");
+      svg.appendChild(g);
+      attachTip(g, row.tip || { value: row.display, title: row.label, details: [] });
+    });
+
+    for (const tick of ticks) {
+      const x = plotX + (tick / panel.max) * plotW;
+      const label = (panel.tickFormat || ((v) => String(v)))(tick);
+      addText(svg, x, axisY + 15, label, "svg-axis-label", { "text-anchor": "middle" });
+    }
+  });
+}
+
+function drawRangePanels(node, config) {
+  const width = Math.max(280, Math.round(node.clientWidth || 680));
+  const panels = config.panels;
+  const gapX = 28;
+  const gapY = 20;
+  const cols = panels.length === 2 && width >= 720 ? 2 : 1;
+  const titleH = 19;
+  const subtitleH = 19;
+  const rowsCount = 2;
+  const rowHeight = 38;
+  const axisH = 22;
+  const panelH = titleH + subtitleH + rowsCount * rowHeight + axisH;
+  const gridRows = Math.ceil(panels.length / cols);
+  const totalH = Math.ceil(gridRows * panelH + (gridRows - 1) * gapY + 4);
+  const svg = createSvg(node, width, totalH);
+  const panelW = (width - gapX * (cols - 1)) / cols;
+
+  panels.forEach((panel, index) => {
+    const col = index % cols;
+    const gridRow = Math.floor(index / cols);
+    const px = col * (panelW + gapX);
+    const py = gridRow * (panelH + gapY);
+    addText(svg, px, py + 13, panel.title, "svg-title");
+    addText(svg, px, py + 31, panel.subtitle, "svg-subtitle");
+
+    const labelW = Math.max(...panel.rows.map((r) => textWidth(r.label, 11.5))) + 26;
+    const rowsTop = py + titleH + subtitleH + 6;
+    const plotX = px + labelW;
+    const plotW = Math.max(80, panelW - labelW - 16);
+    const axisY = rowsTop + rowsCount * rowHeight + 2;
+    const [dom0, dom1] = panel.domain;
+    const xOf = (value) => plotX + ((value - dom0) / (dom1 - dom0)) * plotW;
+
+    for (const tick of panel.ticks) {
+      const x = xOf(tick);
+      svg.appendChild(svgEl("line", { x1: x, y1: rowsTop - 4, x2: x, y2: axisY, class: "gridline" }));
+    }
+    svg.appendChild(svgEl("line", { x1: plotX, y1: axisY, x2: plotX + plotW, y2: axisY, class: "axisline" }));
+    for (const tick of panel.ticks) {
+      const x = xOf(tick);
+      addText(svg, x, axisY + 15, (panel.tickFormat || ((v) => String(v)))(tick), "svg-axis-label", { "text-anchor": "middle" });
+    }
+
+    const thresholdX = panel.threshold ? xOf(panel.threshold.value) : null;
+    if (thresholdX !== null) {
+      svg.appendChild(
+        svgEl("line", { x1: thresholdX, y1: rowsTop - 6, x2: thresholdX, y2: axisY, class: "refline" })
+      );
+    }
+
+    panel.rows.forEach((row, rowIndex) => {
+      const centerY = rowsTop + 16 + rowIndex * rowHeight;
+      const g = svgEl("g", {
+        class: "mark",
+        tabindex: "0",
+        role: "img",
+        "aria-label": `${panel.title} · ${row.label}：中位数 ${fmt(row.stats.median)}`,
+      });
+      g.appendChild(svgEl("rect", { x: px - 2, y: centerY - 18, width: panelW + 4, height: 36, class: "hit" }));
+      g.appendChild(svgEl("rect", { x: px, y: centerY - 4, width: 8, height: 8, rx: 2, class: `fill-${row.colorClass}` }));
+      addText(g, px + 13, centerY + 4, row.label, "svg-row-label");
+      g.appendChild(
+        svgEl("line", {
+          x1: xOf(row.stats.p10),
+          y1: centerY,
+          x2: xOf(row.stats.p90),
+          y2: centerY,
+          class: `range-line stroke-${row.colorClass}`,
+        })
+      );
+      const boxX = xOf(row.stats.p25);
+      const boxW = Math.max(2, xOf(row.stats.p75) - boxX);
+      g.appendChild(
+        svgEl("rect", {
+          x: boxX,
+          y: centerY - 5,
+          width: boxW,
+          height: 10,
+          rx: 4,
+          class: `box-shape fill-${row.colorClass}`,
+        })
+      );
+      g.appendChild(
+        svgEl("circle", {
+          cx: xOf(row.stats.median),
+          cy: centerY,
+          r: 4.5,
+          class: `dot-shape fill-${row.colorClass}`,
+        })
+      );
+      svg.appendChild(g);
+      attachTip(g, {
+        value: `中位数 ${fmt(row.stats.median)}`,
+        title: `${panel.shortTitle} · ${row.label}（n=${row.stats.count}）`,
+        details: [
+          `Mean ${fmt(row.stats.mean)}  ·  P10–P90 ${fmt(row.stats.p10)} 至 ${fmt(row.stats.p90)}`,
+          `P25–P75 ${fmt(row.stats.p25)} 至 ${fmt(row.stats.p75)}`,
+        ],
+      });
+    });
+  });
+}
+
+function drawStripPlot(node, config) {
+  const width = Math.max(280, Math.round(node.clientWidth || 680));
+  const rows = config.rows;
+  const topPad = 32;
+  const rowBand = 72;
+  const bottomPad = 28;
+  const height = topPad + rows.length * rowBand + bottomPad;
+  const svg = createSvg(node, width, height);
+  const labelW = Math.max(...rows.map((r) => textWidth(r.label, 11.5))) + 28;
+  const plotX = labelW;
+  const plotW = Math.max(100, width - labelW - 16);
+  const axisY = topPad + rows.length * rowBand + 4;
+  const [dom0, dom1] = config.domain;
+  const xOf = (value) => plotX + ((value - dom0) / (dom1 - dom0)) * plotW;
+
+  for (const tick of config.ticks) {
+    const x = xOf(tick);
+    svg.appendChild(svgEl("line", { x1: x, y1: topPad - 10, x2: x, y2: axisY, class: "gridline" }));
+    addText(svg, x, axisY + 15, (config.tickFormat || ((v) => String(v)))(tick), "svg-axis-label", { "text-anchor": "middle" });
+  }
+  svg.appendChild(svgEl("line", { x1: plotX, y1: axisY, x2: plotX + plotW, y2: axisY, class: "axisline" }));
+
+  const thresholdX = xOf(config.threshold.value);
+  svg.appendChild(svgEl("line", { x1: thresholdX, y1: topPad - 12, x2: thresholdX, y2: axisY, class: "refline" }));
+  const thresholdLabel = config.threshold.label || "阈值";
+  const tWidth = textWidth(thresholdLabel, 11);
+  let tX = thresholdX;
+  if (tX - tWidth / 2 < plotX) tX = plotX + tWidth / 2;
+  if (tX + tWidth / 2 > plotX + plotW) tX = plotX + plotW - tWidth / 2;
+  addText(svg, tX, 14, thresholdLabel, "svg-threshold-label", { "text-anchor": "middle" });
+
+  rows.forEach((row, rowIndex) => {
+    const centerY = topPad + rowIndex * rowBand + rowBand / 2;
+    svg.appendChild(svgEl("line", { x1: plotX, y1: centerY, x2: plotX + plotW, y2: centerY, class: "rowtrack" }));
+    const points = config.points.filter((p) => row.match(p)).sort((a, b) => a.score - b.score);
+    const labelGroup = svgEl("g");
+    labelGroup.appendChild(svgEl("circle", { cx: 4, cy: centerY, r: 4, class: `fill-${row.colorClass}` }));
+    addText(labelGroup, 14, centerY + 4, `${row.label} · ${points.length}`, "svg-row-label");
+    svg.appendChild(labelGroup);
+
+    const offsets = [0, -9, 9, -4, 4, -12, 12, -6, 6, -2, 2, -10, 10];
+    points.forEach((point, index) => {
+      const cx = xOf(point.score);
+      const cy = centerY + offsets[index % offsets.length];
+      const g = svgEl("g", {
+        class: "mark",
+        tabindex: "0",
+        role: "img",
+        "aria-label": `${point.query}：${fmt(point.score, 2)}`,
+      });
+      g.appendChild(svgEl("circle", { cx, cy, r: 13, class: "hit" }));
+      g.appendChild(svgEl("circle", { cx, cy, r: 4.5, class: `dot-shape fill-${row.colorClass}` }));
+      svg.appendChild(g);
+      attachTip(g, {
+        value: fmt(point.score, 2),
+        title: point.query,
+        details: [`${point.category} · ${point.no_answer ? "无答案 / 干扰题" : "有答案"}`, `query_id ${point.id}`],
+      });
+    });
+  });
+}
+
+const MOUNTED = new Set();
+function mountBarChart(id, config) {
+  const node = document.getElementById(id);
+  const render = () => drawBarPanels(node, config);
+  render();
+  if (!MOUNTED.has(id)) {
+    MOUNTED.add(id);
+    let lastW = node.clientWidth;
+    const observer = new ResizeObserver(() => {
+      const w = node.clientWidth;
+      if (Math.abs(w - lastW) > 2) {
+        lastW = w;
+        cancelAnimationFrame(node._raf || 0);
+        node._raf = requestAnimationFrame(render);
+      }
+    });
+    observer.observe(node);
+  }
+}
+function mountChart(id, drawFn) {
+  const node = document.getElementById(id);
+  const render = () => drawFn(node);
+  render();
+  if (!MOUNTED.has(id)) {
+    MOUNTED.add(id);
+    let lastW = node.clientWidth;
+    const observer = new ResizeObserver(() => {
+      const w = node.clientWidth;
+      if (Math.abs(w - lastW) > 2) {
+        lastW = w;
+        cancelAnimationFrame(node._raf || 0);
+        node._raf = requestAnimationFrame(render);
+      }
+    });
+    observer.observe(node);
+  }
+}
+
+function makeTable(columns, rows) {
+  const scroll = document.createElement("div");
+  scroll.className = "table-scroll";
+  const table = document.createElement("table");
+  const thead = document.createElement("thead");
+  const headRow = document.createElement("tr");
+  for (const col of columns) {
+    const th = document.createElement("th");
+    th.textContent = typeof col === "string" ? col : col.label;
+    if (typeof col !== "string" && col.num) th.className = "num";
+    headRow.appendChild(th);
+  }
+  thead.appendChild(headRow);
+  table.appendChild(thead);
+  const tbody = document.createElement("tbody");
+  for (const row of rows) {
+    const tr = document.createElement("tr");
+    row.forEach((value, index) => {
+      const td = document.createElement("td");
+      const col = columns[index];
+      if (typeof col !== "string" && col.num) td.className = "num";
+      if (typeof col !== "string" && col.wrap) td.className += " wrap";
+      td.textContent = value === null || value === undefined ? "—" : String(value);
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  scroll.appendChild(table);
+  return scroll;
+}
+function appendTable(detailsId, caption, columns, rows) {
+  const details = document.getElementById(detailsId);
+  if (caption) {
+    const cap = document.createElement("p");
+    cap.className = "table-caption";
+    cap.textContent = caption;
+    details.appendChild(cap);
+  }
+  details.appendChild(makeTable(columns, rows));
+}
+function setText(id, text) {
+  const node = document.getElementById(id);
+  if (node) node.textContent = text;
+}
+
+function fillSummary() {
+  const duQuality = DATA.quality.duretrieval;
+  let bestMethod = duQuality.order[0];
+  let bestScore = -Infinity;
+  for (const m of duQuality.order) {
+    const s = duQuality.methods[m].metrics["ndcg@10"];
+    if (s !== null && s > bestScore) {
+      bestScore = s;
+      bestMethod = m;
+    }
+  }
+  setText("kpi-best", fmt(bestScore, 3));
+  setText(
+    "kpi-best-sub",
+    `${METHOD_LABELS[bestMethod]} · ${duQuality.methods[bestMethod].metrics.evaluated_queries} 条可作答查询`
+  );
+
+  const e2e = DATA.latency.duretrieval.end_to_end_ms.hybrid_rrf_rerank_e2e;
+  setText("kpi-lat", `${Math.round(e2e.mean)} ms`);
+  setText("kpi-lat-sub", `Hybrid + RRF + Reranker · P95 ${Math.round(e2e.p95)} ms`);
+
+  const idx = DATA.indexing;
+  setText("kpi-index", `${idx.total_index_s.toFixed(1)} s`);
+  setText(
+    "kpi-index-sub",
+    `Embedding ${idx.embedding.total_s.toFixed(1)} s · ${idx.embedding.chunks_per_s.toFixed(2)} chunks/s`
+  );
+
+  const mem = DATA.memory;
+  setText("kpi-vram", `${(mem.gpu.peak_allocated_mb / 1024).toFixed(2)} GB`);
+  setText(
+    "kpi-vram-sub",
+    `reserved ${(mem.gpu.peak_reserved_mb / 1024).toFixed(2)} GB / ${(mem.gpu.total_vram_mb / 1024).toFixed(2)} GB · RSS ${(mem.peak_rss_mb / 1024).toFixed(2)} GB`
+  );
+
+  const duMeta = DATA.meta.du.dataset.meta;
+  const duDocs = DATA.meta.du.dataset.documents;
+  const posRatio = ((duMeta.unique_positive_docs / duDocs) * 100).toFixed(1);
+  setText(
+    "du-sampling-note",
+    `抽样口径：DuRetrieval 样本中唯一相关文档 ${duMeta.unique_positive_docs} / ${duDocs}（${posRatio}%），正样本占比偏高会让 Recall 偏饱和；增大 --max-docs 增加干扰文档后可复核。`
+  );
+
+  const stages = DATA.latency.duretrieval.per_query_ms;
+  const rerank = stages.reranker;
+  const share = (rerank.mean / e2e.mean) * 100;
+  const stageCallout = document.querySelector(".stage-callout");
+  stageCallout.querySelector(".num").textContent = `${rerank.mean.toFixed(1)} ms`;
+  stageCallout.querySelector(".txt").textContent =
+    `Reranker 平均延迟，占完整链路平均延迟 ${share.toFixed(1)}%（P95 ${rerank.p95.toFixed(1)} ms，P99 ${rerank.p99.toFixed(1)} ms）。`;
+
+  const bizE2e = DATA.latency.business.end_to_end_ms.hybrid_rrf_rerank_e2e;
+  const bizRerank = DATA.latency.business.per_query_ms.reranker;
+  setText(
+    "biz-latency-note",
+    `业务模板集对比（18 条查询）：Reranker 平均 ${bizRerank.mean.toFixed(1)} ms，完整链路平均 ${bizE2e.mean.toFixed(1)} ms（P95 ${bizE2e.p95.toFixed(1)} ms）。短文本片段使 Reranker 延迟明显低于 DuRetrieval 长段落。`
+  );
+
+  setText("idx-emb-rate", `${idx.embedding.chunks_per_s.toFixed(2)} chunks/s`);
+  setText("idx-chroma-rate", `${idx.chroma_write.chunks_per_s.toFixed(2)} chunks/s`);
+  setText("idx-bm25-time", `${idx.bm25.total_s.toFixed(3)} s`);
+
+  const gpu = mem.gpu;
+  const usedPct = (gpu.peak_reserved_mb / gpu.total_vram_mb) * 100;
+  setText(
+    "vram-meter-label",
+    `${(gpu.peak_reserved_mb / 1024).toFixed(2)} / ${(gpu.total_vram_mb / 1024).toFixed(2)} GB（${usedPct.toFixed(1)}%）`
+  );
+  const fill = document.getElementById("vram-fill");
+  fill.style.width = `${Math.min(100, usedPct).toFixed(1)}%`;
+  document.getElementById("vram-meter").setAttribute(
+    "aria-label",
+    `GPU 显存保留峰值 ${(gpu.peak_reserved_mb / 1024).toFixed(2)} GB，占 ${(gpu.total_vram_mb / 1024).toFixed(2)} GB 的 ${usedPct.toFixed(1)}%`
+  );
+  setText("rss-peak", `${(mem.peak_rss_mb / 1024).toFixed(2)} GB`);
+  setText("rss-process", `${(mem.process_peak_rss_mb / 1024).toFixed(2)} GB`);
+  setText("gpu-alloc", `${(gpu.peak_allocated_mb / 1024).toFixed(2)} GB`);
+
+  const bizTop1 = DATA.scores.business.top1;
+  const answerable = DATA.scores.business.top1_points.filter((p) => !p.no_answer);
+  const noAnswer = DATA.scores.business.top1_points.filter((p) => p.no_answer);
+  const minAnswer = Math.min(...answerable.map((p) => p.rerank_score));
+  const maxNoAnswer = Math.max(...noAnswer.map((p) => p.rerank_score));
+  const rerankThreshold = bizTop1.threshold_analysis.rerank;
+  const denseThreshold = bizTop1.threshold_analysis.dense;
+  const note = document.getElementById("biz-top1-note");
+  note.replaceChildren();
+  note.append(
+    `无答案查询只有 ${bizTop1.no_answer.n_queries} 条：最高 Top1 分值为 ${fmt(maxNoAnswer, 2)}，`
+  );
+  const strong = document.createElement("strong");
+  strong.textContent = `最低有答案查询为 ${fmt(minAnswer, 2)}，两者存在重叠`;
+  note.append(strong);
+  note.append(
+    `。Top1 参考阈值：rerank ${fmt(rerankThreshold.best_threshold, 2)}（F1 ${fmt(rerankThreshold.f1, 2)}），dense ${fmt(denseThreshold.best_threshold, 4)}（F1 ${fmt(denseThreshold.f1, 2)}）；样本极小，仅作方向性参考。`
+  );
+}
+
+function buildQualityConfig(quality, metrics) {
+  return {
+    panels: metrics.map(([key, label]) => ({
+      title: label,
+      rows: quality.order.map((method) => {
+        const entry = quality.methods[method].metrics;
+        const value = entry[key];
+        return {
+          label: METHOD_SHORT[method],
+          value: value === null ? 0 : value,
+          display: value === null ? "—" : fmt(value, 4),
+          colorClass: "s1",
+          tip: {
+            value: value === null ? "—" : fmt(value, 4),
+            title: `${label} · ${METHOD_LABELS[method]}`,
+            details: [
+              quality.methods[method].description,
+              `共评估 ${entry.evaluated_queries} 条可作答查询`,
+            ],
+          },
+        };
+      }),
+      max: 1,
+      ticks: [0, 0.25, 0.5, 0.75, 1],
+      tickFormat: (v) => (v === 0 ? "0" : v.toFixed(2)),
+    })),
+  };
+}
+
+function buildTables() {
+  const metricColumns = [
+    "方法",
+    { label: "Recall@3", num: true },
+    { label: "Recall@5", num: true },
+    { label: "Recall@10", num: true },
+    { label: "Recall@20", num: true },
+    { label: "MRR@10", num: true },
+    { label: "NDCG@10", num: true },
+    { label: "Hit@3", num: true },
+    { label: "Hit@5", num: true },
+  ];
+  const qualityRows = (quality) =>
+    quality.order.map((method) => {
+      const m = quality.methods[method].metrics;
+      return [
+        METHOD_LABELS[method],
+        fmt(m["recall@3"]),
+        fmt(m["recall@5"]),
+        fmt(m["recall@10"]),
+        fmt(m["recall@20"]),
+        fmt(m["mrr@10"]),
+        fmt(m["ndcg@10"]),
+        fmt(m["hit_rate@3"]),
+        fmt(m["hit_rate@5"]),
+      ];
+    });
+  appendTable(
+    "tbl-quality-du",
+    "DuRetrieval · 150 条可作答查询",
+    metricColumns,
+    qualityRows(DATA.quality.duretrieval)
+  );
+  appendTable(
+    "tbl-quality-biz",
+    "中文业务模板 · 13 条可作答查询（5 条无答案已跳过）",
+    metricColumns,
+    qualityRows(DATA.quality.business)
+  );
+
+  const e2eColumns = [
+    "链路",
+    { label: "Mean (ms)", num: true },
+    { label: "P50 (ms)", num: true },
+    { label: "P95 (ms)", num: true },
+    { label: "P99 (ms)", num: true },
+    { label: "样本数", num: true },
+  ];
+  const pipelineLabels = {
+    dense_e2e: "Dense-only",
+    bm25_e2e: "BM25-only",
+    hybrid_rrf_e2e: "Hybrid + RRF",
+    hybrid_rrf_rerank_e2e: "Hybrid + RRF + Reranker",
+  };
+  const e2eRows = (latency) =>
+    Object.keys(pipelineLabels).map((key) => {
+      const s = latency.end_to_end_ms[key];
+      return [pipelineLabels[key], fmt(s.mean, 2), fmt(s.p50, 2), fmt(s.p95, 2), fmt(s.p99, 2), s.count];
+    });
+  appendTable("tbl-lat-e2e", "DuRetrieval 主基准（150 条查询）", e2eColumns, e2eRows(DATA.latency.duretrieval));
+  appendTable("tbl-lat-e2e", "中文业务模板（18 条查询）", e2eColumns, e2eRows(DATA.latency.business));
+
+  const stageColumns = [
+    "阶段",
+    { label: "Mean (ms)", num: true },
+    { label: "P50 (ms)", num: true },
+    { label: "P95 (ms)", num: true },
+    { label: "P99 (ms)", num: true },
+    { label: "样本数", num: true },
+  ];
+  const stageLabels = {
+    query_embedding: "Query Embedding",
+    dense_query: "Dense（Chroma）查询",
+    bm25_query: "BM25 查询",
+    rrf_fusion: "RRF 融合",
+    reranker: "Reranker 推理",
+  };
+  const stageRows = (latency) =>
+    Object.keys(stageLabels).map((key) => {
+      const s = latency.per_query_ms[key];
+      return [stageLabels[key], fmt(s.mean, 2), fmt(s.p50, 2), fmt(s.p95, 2), fmt(s.p99, 2), s.count];
+    });
+  appendTable("tbl-lat-stages", "DuRetrieval 分阶段（150 条查询）", stageColumns, stageRows(DATA.latency.duretrieval));
+  appendTable("tbl-lat-stages", "中文业务模板分阶段（18 条查询）", stageColumns, stageRows(DATA.latency.business));
+
+  const idx = DATA.indexing;
+  appendTable(
+    "tbl-indexing",
+    "DuRetrieval · 1000 篇",
+    ["阶段", { label: "耗时 (s)", num: true }, "吞吐 / 说明"],
+    [
+      ["Embedding（BGE-M3）", fmt(idx.embedding.total_s, 3), `${fmt(idx.embedding.chunks_per_s, 2)} chunks/s · batch ${idx.embedding.batch_size} · ${idx.embedding.device}`],
+      ["Chroma 写入", fmt(idx.chroma_write.total_s, 3), `${fmt(idx.chroma_write.chunks_per_s, 2)} chunks/s · ${idx.chroma_write.batches} 批 × ${idx.chroma_write.write_batch_size} · ${idx.chroma_write.distance}`],
+      ["BM25 建索引", fmt(idx.bm25.total_s, 3), `list_documents ${fmt(idx.bm25.list_documents_s, 3)} s + build ${fmt(idx.bm25.build_s, 3)} s`],
+      ["合计", fmt(idx.total_index_s, 3), "不含预热"],
+    ]
+  );
+
+  const mem = DATA.memory;
+  appendTable(
+    "tbl-resources",
+    "DuRetrieval 运行资源",
+    ["指标", "数值"],
+    [
+      ["阶段基线 RSS", `${fmt(mem.baseline_rss_mb, 2)} MB`],
+      ["索引 + 查询阶段峰值 RSS", `${fmt(mem.peak_rss_mb, 2)} MB`],
+      ["进程峰值 RSS（ru_maxrss）", `${fmt(mem.process_peak_rss_mb, 2)} MB`],
+      ["GPU 峰值 allocated", `${fmt(mem.gpu.peak_allocated_mb, 2)} MB`],
+      ["GPU 峰值 reserved", `${fmt(mem.gpu.peak_reserved_mb, 2)} MB`],
+      ["GPU 总显存", `${fmt(mem.gpu.total_vram_mb, 1)} MB · ${mem.gpu.device}`],
+    ]
+  );
+
+  const distColumns = [
+    "分值",
+    "类别",
+    { label: "样本数", num: true },
+    { label: "Mean", num: true },
+    { label: "Median", num: true },
+    { label: "P10", num: true },
+    { label: "P25", num: true },
+    { label: "P75", num: true },
+    { label: "P90", num: true },
+  ];
+  const distRows = (scoreName, dist) => [
+    [scoreName, "相关文档", dist.positive.count, fmt(dist.positive.mean), fmt(dist.positive.median), fmt(dist.positive.p10), fmt(dist.positive.p25), fmt(dist.positive.p75), fmt(dist.positive.p90)],
+    [scoreName, "非相关文档", dist.negative.count, fmt(dist.negative.mean), fmt(dist.negative.median), fmt(dist.negative.p10), fmt(dist.negative.p25), fmt(dist.negative.p75), fmt(dist.negative.p90)],
+  ];
+  const scoreDu = DATA.scores.duretrieval;
+  appendTable(
+    "tbl-scores-du",
+    "DuRetrieval 分值分布",
+    distColumns,
+    [...distRows("dense_score", scoreDu.dense), ...distRows("rerank_score", scoreDu.rerank)]
+  );
+  appendTable(
+    "tbl-scores-du",
+    "文档级最佳 F1 阈值（score >= threshold 判为相关）",
+    ["分值", { label: "阈值", num: true }, { label: "Precision", num: true }, { label: "Recall", num: true }, { label: "F1", num: true }, { label: "正样本通过率", num: true }, { label: "负样本通过率", num: true }],
+    [
+      ["dense_score", fmt(scoreDu.dense.threshold_analysis.best_threshold), fmt(scoreDu.dense.threshold_analysis.precision), fmt(scoreDu.dense.threshold_analysis.recall), fmt(scoreDu.dense.threshold_analysis.f1), fmt(scoreDu.dense.threshold_analysis.positive_pass_rate), fmt(scoreDu.dense.threshold_analysis.negative_pass_rate)],
+      ["rerank_score（原始 logit）", fmt(scoreDu.rerank.threshold_analysis.best_threshold), fmt(scoreDu.rerank.threshold_analysis.precision), fmt(scoreDu.rerank.threshold_analysis.recall), fmt(scoreDu.rerank.threshold_analysis.f1), fmt(scoreDu.rerank.threshold_analysis.positive_pass_rate), fmt(scoreDu.rerank.threshold_analysis.negative_pass_rate)],
+    ]
+  );
+
+  const points = DATA.scores.business.top1_points;
+  appendTable(
+    "tbl-scores-biz",
+    "业务模板 · 18 条查询的 Top1 Rerank 原始分值",
+    ["ID", { label: "查询", wrap: true }, "类别", "期望", { label: "rerank_score", num: true }],
+    points.map((p) => [p.id, p.query, p.category, p.no_answer ? "无答案" : "有答案", fmt(p.rerank_score, 4)])
+  );
+  appendTable(
+    "tbl-scores-biz",
+    "Query Top1 阈值分析（仅 5 条无答案样本）",
+    ["分值", { label: "阈值", num: true }, { label: "Precision", num: true }, { label: "Recall", num: true }, { label: "F1", num: true }],
+    [
+      ["dense top1", fmt(DATA.scores.business.top1.threshold_analysis.dense.best_threshold), fmt(DATA.scores.business.top1.threshold_analysis.dense.precision), fmt(DATA.scores.business.top1.threshold_analysis.dense.recall), fmt(DATA.scores.business.top1.threshold_analysis.dense.f1)],
+      ["rerank top1（原始 logit）", fmt(DATA.scores.business.top1.threshold_analysis.rerank.best_threshold), fmt(DATA.scores.business.top1.threshold_analysis.rerank.precision), fmt(DATA.scores.business.top1.threshold_analysis.rerank.recall), fmt(DATA.scores.business.top1.threshold_analysis.rerank.f1)],
+    ]
+  );
+}
+
+function drawLatencyE2e(node) {
+  const e2e = DATA.latency.duretrieval.end_to_end_ms;
+  const specs = [
+    ["dense_e2e", "Dense-only", "neutral"],
+    ["bm25_e2e", "BM25-only", "neutral"],
+    ["hybrid_rrf_e2e", "Hybrid + RRF", "neutral"],
+    ["hybrid_rrf_rerank_e2e", "完整链路 + Reranker", "s1"],
+  ];
+  const rows = specs.map(([key, label, colorClass]) => {
+    const s = e2e[key];
+    return {
+      label,
+      value: s.mean,
+      display: fmtMsAuto(s.mean),
+      colorClass,
+      tip: {
+        value: fmtMsAuto(s.mean),
+        title: `端到端平均延迟 · ${pipelineDisplay(key)}`,
+        details: [
+          `P50 ${fmtMsAuto(s.p50)}  ·  P95 ${fmtMsAuto(s.p95)}`,
+          `P99 ${fmtMsAuto(s.p99)}  ·  样本 ${s.count}`,
+        ],
+      },
+    };
+  });
+  const ticks = niceTicks(Math.max(...rows.map((r) => r.value)), 4);
+  drawBarPanels(node, {
+    panels: [{ rows, max: ticks[ticks.length - 1], ticks, tickFormat: autoTickFormat(ticks) }],
+    rowHeight: 27,
+    barHeight: 14,
+  });
+}
+function pipelineDisplay(key) {
+  return {
+    dense_e2e: "Dense-only",
+    bm25_e2e: "BM25-only",
+    hybrid_rrf_e2e: "Hybrid + RRF",
+    hybrid_rrf_rerank_e2e: "Hybrid + RRF + Reranker",
+  }[key] || key;
+}
+
+function drawLatencyStages(node) {
+  const stages = DATA.latency.duretrieval.per_query_ms;
+  const specs = [
+    ["query_embedding", "Query Embedding"],
+    ["dense_query", "Dense（Chroma）"],
+    ["bm25_query", "BM25"],
+    ["rrf_fusion", "RRF 融合"],
+  ];
+  const rows = specs.map(([key, label]) => {
+    const s = stages[key];
+    return {
+      label,
+      value: s.mean,
+      display: fmtMsAuto(s.mean),
+      colorClass: "s1",
+      tip: {
+        value: fmtMsAuto(s.mean),
+        title: `${label} · 平均延迟`,
+        details: [
+          `P50 ${fmtMsAuto(s.p50)}  ·  P95 ${fmtMsAuto(s.p95)}`,
+          `P99 ${fmtMsAuto(s.p99)}  ·  样本 ${s.count}`,
+        ],
+      },
+    };
+  });
+  const ticks = niceTicks(Math.max(...rows.map((r) => r.value)), 4);
+  drawBarPanels(node, {
+    panels: [{ rows, max: ticks[ticks.length - 1], ticks, tickFormat: autoTickFormat(ticks) }],
+    rowHeight: 27,
+    barHeight: 14,
+  });
+}
+
+function drawIndexing(node) {
+  const idx = DATA.indexing;
+  const rows = [
+    {
+      label: "Embedding",
+      value: idx.embedding.total_s,
+      display: `${idx.embedding.total_s.toFixed(2)} s`,
+      colorClass: "s1",
+      tip: {
+        value: `${idx.embedding.total_s.toFixed(2)} s`,
+        title: `Embedding · ${idx.embedding.model}`,
+        details: [
+          `${fmt(idx.embedding.chunks_per_s, 2)} chunks/s · batch ${idx.embedding.batch_size} · ${idx.embedding.device}`,
+          `向量维度 ${idx.embedding.vector_dim}`,
+        ],
+      },
+    },
+    {
+      label: "Chroma 写入",
+      value: idx.chroma_write.total_s,
+      display: `${idx.chroma_write.total_s.toFixed(2)} s`,
+      colorClass: "s1",
+      tip: {
+        value: `${idx.chroma_write.total_s.toFixed(2)} s`,
+        title: "Chroma 持久化写入",
+        details: [
+          `${fmt(idx.chroma_write.chunks_per_s, 2)} chunks/s · ${idx.chroma_write.batches} 批 × ${idx.chroma_write.write_batch_size}`,
+          `distance=${idx.chroma_write.distance} · collection=${idx.chroma_write.collection}`,
+        ],
+      },
+    },
+    {
+      label: "BM25",
+      value: idx.bm25.total_s,
+      display: `${idx.bm25.total_s.toFixed(2)} s`,
+      colorClass: "s1",
+      tip: {
+        value: `${idx.bm25.total_s.toFixed(2)} s`,
+        title: "BM25 建索引",
+        details: [
+          `list_documents ${fmt(idx.bm25.list_documents_s, 3)} s + build ${fmt(idx.bm25.build_s, 3)} s`,
+          `jieba 中文分词 · ${idx.bm25.documents} 篇`,
+        ],
+      },
+    },
+  ];
+  const ticks = niceTicks(Math.max(...rows.map((r) => r.value)), 4);
+  drawBarPanels(node, {
+    panels: [{ rows, max: ticks[ticks.length - 1], ticks, tickFormat: autoTickFormat(ticks) }],
+    rowHeight: 28,
+    barHeight: 14,
+  });
+}
+
+function scorePanel(scoreName, dist, options) {
+  const th = dist.threshold_analysis;
+  return {
+    title: scoreName,
+    shortTitle: scoreName,
+    subtitle: `最佳 F1 阈值 ≥ ${fmt(th.best_threshold, 4)} · F1 ${fmt(th.f1, 3)}`,
+    domain: options.domain,
+    ticks: options.ticks,
+    tickFormat: options.tickFormat,
+    threshold: { value: th.best_threshold },
+    rows: [
+      { label: "相关文档", colorClass: "s1", stats: dist.positive },
+      { label: "非相关文档", colorClass: "s2", stats: dist.negative },
+    ],
+  };
+}
+
+function drawScoresDu(node) {
+  drawRangePanels(node, {
+    panels: [
+      scorePanel("dense_score", DATA.scores.duretrieval.dense, {
+        domain: [0.25, 0.9],
+        ticks: [0.3, 0.45, 0.6, 0.75, 0.9],
+        tickFormat: (v) => v.toFixed(2),
+      }),
+      scorePanel("rerank_score（原始 logit）", DATA.scores.duretrieval.rerank, {
+        domain: [-12, 12],
+        ticks: [-12, -8, -4, 0, 4, 8, 12],
+        tickFormat: (v) => String(v),
+      }),
+    ],
+  });
+}
+
+function drawScoresBiz(node) {
+  const points = DATA.scores.business.top1_points;
+  const th = DATA.scores.business.top1.threshold_analysis.rerank;
+  drawStripPlot(node, {
+    points: points.map((p) => ({ ...p, score: p.rerank_score })),
+    rows: [
+      { key: "answerable", label: "有答案", colorClass: "s1", match: (p) => !p.no_answer },
+      { key: "no_answer", label: "无答案", colorClass: "s2", match: (p) => p.no_answer },
+    ],
+    threshold: { value: th.best_threshold, label: `Top1 阈值 ${fmt(th.best_threshold, 2)}` },
+    domain: [-8, 9],
+    ticks: [-8, -4, 0, 4, 8],
+    tickFormat: (v) => String(v),
+  });
+}
+
+fillSummary();
+buildTables();
+mountBarChart("chart-quality-du", buildQualityConfig(DATA.quality.duretrieval, [
+  ["recall@3", "Recall@3"],
+  ["recall@5", "Recall@5"],
+  ["recall@10", "Recall@10"],
+  ["ndcg@10", "NDCG@10"],
+]));
+mountBarChart("chart-quality-biz", buildQualityConfig(DATA.quality.business, [
+  ["mrr@10", "MRR@10"],
+  ["ndcg@10", "NDCG@10"],
+]));
+mountChart("chart-lat-e2e", drawLatencyE2e);
+mountChart("chart-lat-stages", drawLatencyStages);
+mountChart("chart-indexing", drawIndexing);
+mountChart("chart-scores-du", drawScoresDu);
+mountChart("chart-scores-biz", drawScoresBiz);
+</script>

@@ -1,0 +1,1393 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-22T13:12:48.433744+00:00",
+  "environment": {
+    "python": "3.12.16",
+    "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "cpu_model": "AMD Ryzen 7 7735H with Radeon Graphics",
+    "cpu_count": 16,
+    "total_ram_gb": 15.24,
+    "gpu": {
+      "available": true,
+      "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "total_vram_mb": 8187.5,
+      "torch_cuda_version": "13.5"
+    },
+    "packages": {
+      "torch": "2.16.0+cu135",
+      "chromadb": "1.5.9",
+      "FlagEmbedding": "1.4.2",
+      "transformers": "5.27.1",
+      "jieba": "0.42.1",
+      "numpy": "2.5.5",
+      "datasets": "5.2.0",
+      "pyarrow": "26.0.1"
+    }
+  },
+  "config": {
+    "dataset": "duretrieval",
+    "max_docs": 1000,
+    "max_queries": 150,
+    "top_k": 20,
+    "metric_cutoffs": [
+      3,
+      5,
+      10,
+      20
+    ],
+    "skip_rerank": false,
+    "seed": 42,
+    "output_dir": "/home/daizxn/coding/TalkLive/backend/eval/results/duretrieval-1000d-150q",
+    "retrieval_settings": {
+      "dense_top_k": 20,
+      "bm25_top_k": 20,
+      "fusion_top_k": 20,
+      "rerank_top_k": 20,
+      "rrf_k": 60,
+      "min_score": 0.0,
+      "reranker_enabled": true,
+      "embedding_provider": "bge",
+      "embedding_model": "BAAI/bge-m3",
+      "embedding_device": "cuda:0",
+      "embedding_batch_size": 16,
+      "reranker_model": "BAAI/bge-reranker-v2-m3",
+      "reranker_device": "cuda:0",
+      "reranker_batch_size": 16,
+      "reranker_max_length": 512,
+      "chroma_distance": "cosine"
+    }
+  },
+  "dataset": {
+    "name": "duretrieval",
+    "documents": 1000,
+    "queries": 150,
+    "answerable_queries": 150,
+    "no_answer_queries": 0,
+    "meta": {
+      "source": "mteb/DuRetrieval（纯中文检索基准，dev split）",
+      "description": "DuReader_retrieval 中文阅读理解式段落检索基准；二值相关性 qrels",
+      "total_documents_available": 100001,
+      "total_queries_available": 2000,
+      "positive_doc_assignments": 768,
+      "unique_positive_docs": 767,
+      "selected_distractor_docs": 233,
+      "seed": 42,
+      "max_docs": 1000,
+      "max_queries": 150
+    }
+  },
+  "indexing": {
+    "documents": 1000,
+    "chunks": 1000,
+    "embedding": {
+      "model": "BAAI/bge-m3",
+      "backend": "bge:BAAI/bge-m3",
+      "device": "cuda:0",
+      "batch_size": 16,
+      "total_s": 25.469,
+      "chunks_per_s": 39.26,
+      "vector_dim": 1024
+    },
+    "chroma_write": {
+      "total_s": 2.0183,
+      "write_batch_size": 256,
+      "batches": 4,
+      "chunks_per_s": 495.46,
+      "collection": "rag_eval_8802218d46b9",
+      "distance": "cosine"
+    },
+    "bm25": {
+      "list_documents_s": 0.0187,
+      "build_s": 0.9457,
+      "total_s": 0.9644,
+      "documents": 1000
+    },
+    "total_index_s": 28.4518
+  },
+  "runtime": {
+    "dataset_load_s": 0.511,
+    "embedding_warmup_s": 6.645,
+    "jieba_warmup_s": 0.574,
+    "warmup_s": 3.522,
+    "eval_wall_s": 118.933
+  },
+  "retrieval_metrics": {
+    "metric_cutoffs": [
+      3,
+      5,
+      10,
+      20
+    ],
+    "methods": {
+      "dense": {
+        "description": "Dense（bge:BAAI/bge-m3 + Chroma，Top 20）",
+        "metrics": {
+          "recall@3": 0.655673,
+          "hit_rate@3": 1.0,
+          "recall@5": 0.866355,
+          "hit_rate@5": 1.0,
+          "recall@10": 0.975817,
+          "hit_rate@10": 1.0,
+          "recall@20": 0.992462,
+          "hit_rate@20": 1.0,
+          "mrr@10": 0.988889,
+          "ndcg@10": 0.981915,
+          "evaluated_queries": 150,
+          "no_answer_skipped": 0,
+          "missing_rankings": 0
+        }
+      },
+      "bm25": {
+        "description": "BM25（jieba 中文分词，Top 20）",
+        "metrics": {
+          "recall@3": 0.555141,
+          "hit_rate@3": 0.94,
+          "recall@5": 0.715799,
+          "hit_rate@5": 0.94,
+          "recall@10": 0.810318,
+          "hit_rate@10": 0.953333,
+          "recall@20": 0.848193,
+          "hit_rate@20": 0.96,
+          "mrr@10": 0.92,
+          "ndcg@10": 0.829674,
+          "evaluated_queries": 150,
+          "no_answer_skipped": 0,
+          "missing_rankings": 0
+        }
+      },
+      "hybrid_rrf": {
+        "description": "Hybrid Dense+BM25 → RRF（k=60，Top 20）",
+        "metrics": {
+          "recall@3": 0.634006,
+          "hit_rate@3": 0.986667,
+          "recall@5": 0.822506,
+          "hit_rate@5": 1.0,
+          "recall@10": 0.955153,
+          "hit_rate@10": 1.0,
+          "recall@20": 0.988815,
+          "hit_rate@20": 1.0,
+          "mrr@10": 0.969667,
+          "ndcg@10": 0.943466,
+          "evaluated_queries": 150,
+          "no_answer_skipped": 0,
+          "missing_rankings": 0
+        }
+      },
+      "hybrid_rrf_rerank": {
+        "description": "Hybrid + RRF + Reranker（BAAI/bge-reranker-v2-m3，Top 20）",
+        "metrics": {
+          "recall@3": 0.638451,
+          "hit_rate@3": 0.986667,
+          "recall@5": 0.861077,
+          "hit_rate@5": 0.993333,
+          "recall@10": 0.964531,
+          "hit_rate@10": 0.993333,
+          "recall@20": 0.988815,
+          "hit_rate@20": 1.0,
+          "mrr@10": 0.969444,
+          "ndcg@10": 0.961961,
+          "evaluated_queries": 150,
+          "no_answer_skipped": 0,
+          "missing_rankings": 0
+        }
+      }
+    }
+  },
+  "latency": {
+    "per_query_ms": {
+      "query_embedding": {
+        "count": 150,
+        "mean": 40.147,
+        "p50": 35.149,
+        "p95": 63.964,
+        "p99": 124.186
+      },
+      "dense_query": {
+        "count": 150,
+        "mean": 4.287,
+        "p50": 3.987,
+        "p95": 6.31,
+        "p99": 8.445
+      },
+      "bm25_query": {
+        "count": 150,
+        "mean": 1.951,
+        "p50": 1.808,
+        "p95": 3.017,
+        "p99": 4.288
+      },
+      "rrf_fusion": {
+        "count": 150,
+        "mean": 0.133,
+        "p50": 0.12,
+        "p95": 0.233,
+        "p99": 0.285
+      },
+      "reranker": {
+        "count": 150,
+        "mean": 470.183,
+        "p50": 497.427,
+        "p95": 556.721,
+        "p99": 663.756
+      }
+    },
+    "end_to_end_ms": {
+      "dense_e2e": {
+        "count": 150,
+        "mean": 44.434,
+        "p50": 39.09,
+        "p95": 68.666,
+        "p99": 131.387
+      },
+      "bm25_e2e": {
+        "count": 150,
+        "mean": 1.951,
+        "p50": 1.808,
+        "p95": 3.017,
+        "p99": 4.288
+      },
+      "hybrid_rrf_e2e": {
+        "count": 150,
+        "mean": 46.519,
+        "p50": 41.146,
+        "p95": 71.898,
+        "p99": 135.007
+      },
+      "hybrid_rrf_rerank_e2e": {
+        "count": 150,
+        "mean": 516.702,
+        "p50": 538.129,
+        "p95": 620.953,
+        "p99": 813.359
+      }
+    }
+  },
+  "memory": {
+    "baseline_rss_mb": 1087.7,
+    "peak_rss_mb": 6631.08,
+    "process_peak_rss_mb": 6774.71,
+    "current_rss_mb": 3548.67,
+    "gpu": {
+      "available": true,
+      "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "peak_allocated_mb": 2348.32,
+      "peak_reserved_mb": 2568.0,
+      "total_vram_mb": 8187.5
+    }
+  },
+  "score_distributions": {
+    "dense": {
+      "positive": {
+        "count": 754,
+        "mean": 0.6781,
+        "median": 0.6883,
+        "min": 0.3681,
+        "max": 0.8633,
+        "p10": 0.5638,
+        "p25": 0.6325,
+        "p75": 0.7382,
+        "p90": 0.7724
+      },
+      "negative": {
+        "count": 2246,
+        "mean": 0.4602,
+        "median": 0.4578,
+        "min": 0.2912,
+        "max": 0.6839,
+        "p10": 0.3892,
+        "p25": 0.4235,
+        "p75": 0.4971,
+        "p90": 0.5311
+      },
+      "threshold_analysis": {
+        "best_threshold": 0.5617,
+        "precision": 0.8892,
+        "recall": 0.9045,
+        "f1": 0.8968,
+        "positive_pass_rate": 0.9045,
+        "negative_pass_rate": 0.0378,
+        "method": "score >= threshold",
+        "note": "文档级二分类最优 F1 阈值，仅作阈值观察；rerank_score 为原始 logit，非概率"
+      }
+    },
+    "rerank": {
+      "positive": {
+        "count": 746,
+        "mean": 3.3682,
+        "median": 3.6504,
+        "min": -8.6875,
+        "max": 10.375,
+        "p10": -0.4346,
+        "p25": 1.7563,
+        "p75": 5.2881,
+        "p90": 6.6895
+      },
+      "negative": {
+        "count": 2254,
+        "mean": -6.2213,
+        "median": -6.2422,
+        "min": -11.0469,
+        "max": 1.792,
+        "p10": -10.5938,
+        "p25": -8.5605,
+        "p75": -3.9009,
+        "p90": -2.2244
+      },
+      "threshold_analysis": {
+        "best_threshold": -0.3927,
+        "precision": 0.9503,
+        "recall": 0.8968,
+        "f1": 0.9228,
+        "positive_pass_rate": 0.8968,
+        "negative_pass_rate": 0.0155,
+        "method": "score >= threshold",
+        "note": "文档级二分类最优 F1 阈值，仅作阈值观察；rerank_score 为原始 logit，非概率"
+      }
+    },
+    "query_top1": {
+      "answerable": {
+        "n_queries": 150,
+        "dense_score": {
+          "count": 150,
+          "mean": 0.7237,
+          "median": 0.7387,
+          "min": 0.4729,
+          "max": 0.8633,
+          "p10": 0.625,
+          "p25": 0.6791,
+          "p75": 0.7764,
+          "p90": 0.7984
+        },
+        "rerank_score": {
+          "count": 150,
+          "mean": 5.4069,
+          "median": 5.8613,
+          "min": -2.5352,
+          "max": 10.375,
+          "p10": 1.9023,
+          "p25": 4.2793,
+          "p75": 7.126,
+          "p90": 7.8633
+        }
+      },
+      "no_answer": {
+        "n_queries": 0,
+        "dense_score": {
+          "count": 0,
+          "mean": null,
+          "median": null,
+          "min": null,
+          "max": null,
+          "p10": null,
+          "p25": null,
+          "p75": null,
+          "p90": null
+        },
+        "rerank_score": {
+          "count": 0,
+          "mean": null,
+          "median": null,
+          "min": null,
+          "max": null,
+          "p10": null,
+          "p25": null,
+          "p75": null,
+          "p90": null
+        }
+      },
+      "threshold_analysis": {
+        "dense": {
+          "method": "score >= threshold",
+          "best_f1": null,
+          "best_threshold": null,
+          "note": "正样本或负样本为空，无法计算阈值"
+        },
+        "rerank": {
+          "method": "score >= threshold",
+          "best_f1": null,
+          "best_threshold": null,
+          "note": "正样本或负样本为空，无法计算阈值"
+        }
+      }
+    }
+  },
+  "notes": [
+    "rerank_score 为 BGE-Reranker-v2-m3 原始相关性分值（logit），仅用于排序，不是概率或可信度百分比。",
+    "Dense/RRF/端到端延迟为逐阶段同步计时；查询向量在各消融组间复用。",
+    "无答案查询不计入 Recall/NDCG 等检索指标平均值，单独用于分数分布与阈值观察。",
+    "Chroma 使用独立临时持久化目录，评测结束后自动删除，不接触业务向量库。",
+    "负样本包含所有未被 qrels 标注为相关的候选（含无答案查询的召回结果）。",
+    "抽样语料中唯一相关文档占比 76.7%（767/1000），正样本比例偏高可能使 Recall 偏饱和；建议增大 --max-docs 增加干扰文档后复核。"
+  ],
+  "bad_cases": [
+    {
+      "type": "rerank_degraded",
+      "title": "Reranker 精排后相关文档名次下降",
+      "query_id": "9acc707ee0d546a7f4d182142d9f74b5",
+      "query": "timeline怎么做",
+      "category": "duretrieval",
+      "relevant_doc_ids": [
+        "80a112bada7ae609eabc250559b74484"
+      ],
+      "relevant_docs": [
+        {
+          "id": "80a112bada7ae609eabc250559b74484",
+          "snippet": "A 按Ctrl+A键将素材全部选中，然后按 [ 键 B 按Ctrl+A键将素材全部选中，然后按 Alt+[ 键 C 按Ctrl+A键将素材全部选中，然后按 Alt+] 键 D 按Ctrl+A键将素材全部选中，然后使用Animation >…"
+        }
+      ],
+      "diagnosis": "相关文档在 RRF 中排名第 3，经 Reranker 后变为第 11（名次差 8）。常见原因是查询与片段的词面/语义匹配偏差，可检查 max_length 截断或候选质量。",
+      "first_relevant_rank": {
+        "dense": 2,
+        "bm25": null,
+        "hybrid_rrf": 3,
+        "hybrid_rrf_rerank": 11
+      },
+      "top_results": {
+        "hybrid_rrf": [
+          {
+            "rank": 1,
+            "id": "6a86799d2f9ca9d079192b1ef85b5ae2",
+            "snippet": "工具/原料 电脑 Microsoft Office PowerPoint2010 流星雨动画效果制作 打开 Microsoft Office PowerPoint2010 单击菜…",
+            "is_relevant": false,
+            "dense_score": 0.5405,
+            "bm25_score": null,
+            "rrf_score": 0.016393,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "f46f73fedb0cb08597a1af8372d894e9",
+            "snippet": "博客推广早已成为我们做推广，尤其是做外部链接推广工作人士的重要内容。由于没有什么专业的培训，许多人只知道一味地去发，去做，到底做的有没有效果，就不得而知啦，小编一开始也是如此。所…",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 8.60347,
+            "rrf_score": 0.016393,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "80a112bada7ae609eabc250559b74484",
+            "snippet": "A 按Ctrl+A键将素材全部选中，然后按 [ 键 B 按Ctrl+A键将素材全部选中，然后按 Alt+[ 键 C 按Ctrl+A键将素材全部选中，然后按 Alt+] 键 D 按…",
+            "is_relevant": true,
+            "dense_score": 0.5119,
+            "bm25_score": null,
+            "rrf_score": 0.016129,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          }
+        ],
+        "hybrid_rrf_rerank": [
+          {
+            "rank": 1,
+            "id": "51a6e15f5e419dafefeb381ad5334572",
+            "snippet": "百度经验:jingyan.baidu.comExcel表格中想要固定某几行或某几列,当滚轮条在拖动时总固定在最顶端或者最左端。而令工作表能够灵活的处理数据呢?接下来简单介绍下:百…",
+            "is_relevant": false,
+            "dense_score": 0.5032,
+            "bm25_score": null,
+            "rrf_score": 0.015873,
+            "rerank_score": -1.6768,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "2d38e02979980d1765758ffdaa64dd88",
+            "snippet": "office(2003、2007、2010、2013、WPS均可)百度经验:jingyan.baidu.com1 如图,一个没有经过固定操作的电子表格,当随着表格被拖动或滚动,需…",
+            "is_relevant": false,
+            "dense_score": 0.4762,
+            "bm25_score": null,
+            "rrf_score": 0.014493,
+            "rerank_score": -2.1855,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "b6b9d7600280ed799565f5d2391ac7cf",
+            "snippet": "百度经验:jingyan.baidu.com和大家一起来分享我的一件儿童开衫作品。百度经验:jingyan.baidu.com百度经验:jingyan.baidu.com1 首先…",
+            "is_relevant": false,
+            "dense_score": 0.482,
+            "bm25_score": null,
+            "rrf_score": 0.014925,
+            "rerank_score": -2.7812,
+            "sources": [
+              "dense"
+            ]
+          }
+        ],
+        "dense": [
+          {
+            "rank": 1,
+            "id": "6a86799d2f9ca9d079192b1ef85b5ae2",
+            "snippet": "工具/原料 电脑 Microsoft Office PowerPoint2010 流星雨动画效果制作 打开 Microsoft Office PowerPoint2010 单击菜…",
+            "is_relevant": false,
+            "dense_score": 0.5405,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "80a112bada7ae609eabc250559b74484",
+            "snippet": "A 按Ctrl+A键将素材全部选中，然后按 [ 键 B 按Ctrl+A键将素材全部选中，然后按 Alt+[ 键 C 按Ctrl+A键将素材全部选中，然后按 Alt+] 键 D 按…",
+            "is_relevant": true,
+            "dense_score": 0.5119,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "51a6e15f5e419dafefeb381ad5334572",
+            "snippet": "百度经验:jingyan.baidu.comExcel表格中想要固定某几行或某几列,当滚轮条在拖动时总固定在最顶端或者最左端。而令工作表能够灵活的处理数据呢?接下来简单介绍下:百…",
+            "is_relevant": false,
+            "dense_score": 0.5032,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          }
+        ],
+        "bm25": [
+          {
+            "rank": 1,
+            "id": "f46f73fedb0cb08597a1af8372d894e9",
+            "snippet": "博客推广早已成为我们做推广，尤其是做外部链接推广工作人士的重要内容。由于没有什么专业的培训，许多人只知道一味地去发，去做，到底做的有没有效果，就不得而知啦，小编一开始也是如此。所…",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 8.60347,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "a11c6d32bff9c2a152ecb70459b540c1",
+            "snippet": "请问从元阳到丘北普者黑应该怎么坐车？ 每天有几趟车？从搜索的结果来看好像要先到开远转车~是这样么？请达人帮忙！十分感谢！坐车到蒙自，去蒙自老客运站坐到文山的车（票价35元），在文…",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 6.493089,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "1d51b60f85ca33676d6a632a1678d4f0",
+            "snippet": "­ 散粉，这也是化妆必须的，但是很多人都不知道这个散粉的使用方法是怎样的，来看看散粉的正确使用方法步骤图是怎样的？散粉怎么定妆：­ 散粉的正确使用方法：­ 1、粉底液之后用粉扑按…",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 5.990244,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "rerank_top1_wrong",
+      "title": "Reranker Top1 未命中相关文档",
+      "query_id": "3ec512bc436cd570d0e2756e306c53e7",
+      "query": "为什么我的宝贝主图在手机店铺看不全",
+      "category": "duretrieval",
+      "relevant_doc_ids": [
+        "21a254f82ea40ea90057fb64e8e21400"
+      ],
+      "relevant_docs": [
+        {
+          "id": "21a254f82ea40ea90057fb64e8e21400",
+          "snippet": "这个我还没试过了，不过想说，上传图片的时候应该有要求，比如图片的大小不能超过多少M之类的。无论用什么手机拍摄，一般的图片都是太大了，就是图片的像素太大了。你要用手机图片里面的裁剪功能，尽可能将图片裁剪到最小。然后再上传应该就不会模糊了。关…"
+        }
+      ],
+      "diagnosis": "相关文档最佳排名为第 2，Top1 被其他高 lexical/语义相似但实际不相关的片段占据。",
+      "first_relevant_rank": {
+        "dense": 1,
+        "bm25": 11,
+        "hybrid_rrf": 3,
+        "hybrid_rrf_rerank": 2
+      },
+      "top_results": {
+        "hybrid_rrf": [
+          {
+            "rank": 1,
+            "id": "258cdfffb6725ce7368a2730ff6dc4eb",
+            "snippet": "其实这不是手机QQ的问题，而是微信的问题，电脑QQ更新后原先的微信在线和手机QQ在线合并为“在移动设备上使用QQ”，而不是手机QQ在线，只是头像的手机图标没有换，所以有了误会。解…",
+            "is_relevant": false,
+            "dense_score": 0.5299,
+            "bm25_score": 9.382168,
+            "rrf_score": 0.031746,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "6ff1f29936eb60c7b0e7ef082552b7a6",
+            "snippet": "打破了传统的买卖形式,又通过第三方~支付宝,保证了不会遇到问题商品或客户时蒙受损失;而劣势就在于无法体验逛街的乐趣,商品与介绍的差距,不如实物准确,而且如需急买急卖,淘宝需通过快…",
+            "is_relevant": false,
+            "dense_score": 0.5071,
+            "bm25_score": 9.842797,
+            "rrf_score": 0.031054,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "21a254f82ea40ea90057fb64e8e21400",
+            "snippet": "这个我还没试过了，不过想说，上传图片的时候应该有要求，比如图片的大小不能超过多少M之类的。无论用什么手机拍摄，一般的图片都是太大了，就是图片的像素太大了。你要用手机图片里面的裁剪…",
+            "is_relevant": true,
+            "dense_score": 0.647,
+            "bm25_score": 7.765706,
+            "rrf_score": 0.030478,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          }
+        ],
+        "hybrid_rrf_rerank": [
+          {
+            "rank": 1,
+            "id": "ea3154d8ac0a564dc2d293bcb58b050c",
+            "snippet": "你好!调节游戏的分辨率试试看。在ATI显卡控制中心调,也就是CCC。没有的话,去驱动之家下个装上。里面可以调是否拉伸全屏显示,还有1:1显示,很实用。你好! 调节游戏的分辨率试试…",
+            "is_relevant": false,
+            "dense_score": 0.5151,
+            "bm25_score": null,
+            "rrf_score": 0.015385,
+            "rerank_score": -2.1973,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "21a254f82ea40ea90057fb64e8e21400",
+            "snippet": "这个我还没试过了，不过想说，上传图片的时候应该有要求，比如图片的大小不能超过多少M之类的。无论用什么手机拍摄，一般的图片都是太大了，就是图片的像素太大了。你要用手机图片里面的裁剪…",
+            "is_relevant": true,
+            "dense_score": 0.647,
+            "bm25_score": 7.765706,
+            "rrf_score": 0.030478,
+            "rerank_score": -2.3926,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "b5a75761aa537ffcbfcb76a59b138fa2",
+            "snippet": "亲爱的你看看字用的颜色是不是单黑的,就是(MYK中K100),不行的话可以呼我,看看能不能帮到你多媒体软件相关知识确定举报此问题",
+            "is_relevant": false,
+            "dense_score": 0.5152,
+            "bm25_score": null,
+            "rrf_score": 0.015625,
+            "rerank_score": -3.7285,
+            "sources": [
+              "dense"
+            ]
+          }
+        ],
+        "dense": [
+          {
+            "rank": 1,
+            "id": "21a254f82ea40ea90057fb64e8e21400",
+            "snippet": "这个我还没试过了，不过想说，上传图片的时候应该有要求，比如图片的大小不能超过多少M之类的。无论用什么手机拍摄，一般的图片都是太大了，就是图片的像素太大了。你要用手机图片里面的裁剪…",
+            "is_relevant": true,
+            "dense_score": 0.647,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "de064503232cf2fb58656fa31665a53c",
+            "snippet": "eilion发表于原帖3楼2011-08-03 23:41卡仕达是WINCE系统，，所以视频格式要低不是800*480那种，，一般智能手机视频格式AVI能放。。你到手机之家下载吧…",
+            "is_relevant": false,
+            "dense_score": 0.5299,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "258cdfffb6725ce7368a2730ff6dc4eb",
+            "snippet": "其实这不是手机QQ的问题，而是微信的问题，电脑QQ更新后原先的微信在线和手机QQ在线合并为“在移动设备上使用QQ”，而不是手机QQ在线，只是头像的手机图标没有换，所以有了误会。解…",
+            "is_relevant": false,
+            "dense_score": 0.5299,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          }
+        ],
+        "bm25": [
+          {
+            "rank": 1,
+            "id": "abd8e0d5ed9254b5593ebae714649675",
+            "snippet": "这个可以有好多原因的1、QQ好友如果是隐身，而且对你显示的是隐身对其可见，这样会看到对方在线的2、QQ好友开通了超级QQ,或者QQ会员，这样是会全天显示在线的，这也不奇怪。胡说八…",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 11.353551,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "6ff1f29936eb60c7b0e7ef082552b7a6",
+            "snippet": "打破了传统的买卖形式,又通过第三方~支付宝,保证了不会遇到问题商品或客户时蒙受损失;而劣势就在于无法体验逛街的乐趣,商品与介绍的差距,不如实物准确,而且如需急买急卖,淘宝需通过快…",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 9.842797,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "258cdfffb6725ce7368a2730ff6dc4eb",
+            "snippet": "其实这不是手机QQ的问题，而是微信的问题，电脑QQ更新后原先的微信在线和手机QQ在线合并为“在移动设备上使用QQ”，而不是手机QQ在线，只是头像的手机图标没有换，所以有了误会。解…",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 9.382168,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "dense_hit_bm25_miss",
+      "title": "语义召回命中而 BM25 未命中 Top3",
+      "query_id": "f4163f6fe10d12e66bdac7d520eb8ef9",
+      "query": "怎么改键盘按键",
+      "category": "duretrieval",
+      "relevant_doc_ids": [
+        "cfa777d29e7638ad5f5853d49180e81a",
+        "cfcaea7638e39f9faa7e04b03f21309e"
+      ],
+      "relevant_docs": [
+        {
+          "id": "cfa777d29e7638ad5f5853d49180e81a",
+          "snippet": "点击[开始]菜单；进入[设置]中的[控制面板]；点击[键盘]一项，双击它可以设置。如果是BIOS/CMOS中的键盘设置，；在开机时按DEL键或F2键进入BIOS/CMOS，因为不同的CMOS版本不同，信息也不太相同。按键精灵用软键盘,鼠标…"
+        },
+        {
+          "id": "cfcaea7638e39f9faa7e04b03f21309e",
+          "snippet": "我们需要下载一个键盘映射工具。储存路径为：全部文件>维护电脑>设置软件（键盘映射工具）第二，软件是不需要进行安装的，点击当前用户——增加。第三，然后点击原值右边的下拉箭头——在弹出的菜单中选择需要修改的键值（通常是这个键值坏了）之后，再进…"
+        }
+      ],
+      "diagnosis": "该查询措辞与原文词面重合度低，Dense 语义召回更有效，验证混合检索的必要性。",
+      "first_relevant_rank": {
+        "dense": 1,
+        "bm25": 6,
+        "hybrid_rrf": 1,
+        "hybrid_rrf_rerank": 1
+      },
+      "top_results": {
+        "hybrid_rrf": [
+          {
+            "rank": 1,
+            "id": "cfa777d29e7638ad5f5853d49180e81a",
+            "snippet": "点击[开始]菜单；进入[设置]中的[控制面板]；点击[键盘]一项，双击它可以设置。如果是BIOS/CMOS中的键盘设置，；在开机时按DEL键或F2键进入BIOS/CMOS，因为不…",
+            "is_relevant": true,
+            "dense_score": 0.6753,
+            "bm25_score": 8.130846,
+            "rrf_score": 0.031281,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "147029e180641deee169d95742d23e2b",
+            "snippet": "这要看你打多少字了，如果只是上上网聊聊天，用青轴肯定最有感觉，如果是工作中需要大量使用键盘，青轴的话一个是比较累，别一个是会打扰别人。红轴和茶轴会更好一些，至于具体是那个，这个和…",
+            "is_relevant": false,
+            "dense_score": 0.5559,
+            "bm25_score": 7.926751,
+            "rrf_score": 0.03055,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "cfcaea7638e39f9faa7e04b03f21309e",
+            "snippet": "我们需要下载一个键盘映射工具。储存路径为：全部文件>维护电脑>设置软件（键盘映射工具）第二，软件是不需要进行安装的，点击当前用户——增加。第三，然后点击原值右边的下拉箭头——在弹…",
+            "is_relevant": true,
+            "dense_score": 0.6781,
+            "bm25_score": 6.589607,
+            "rrf_score": 0.030478,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          }
+        ],
+        "hybrid_rrf_rerank": [
+          {
+            "rank": 1,
+            "id": "cfcaea7638e39f9faa7e04b03f21309e",
+            "snippet": "我们需要下载一个键盘映射工具。储存路径为：全部文件>维护电脑>设置软件（键盘映射工具）第二，软件是不需要进行安装的，点击当前用户——增加。第三，然后点击原值右边的下拉箭头——在弹…",
+            "is_relevant": true,
+            "dense_score": 0.6781,
+            "bm25_score": 6.589607,
+            "rrf_score": 0.030478,
+            "rerank_score": 3.1465,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "cfa777d29e7638ad5f5853d49180e81a",
+            "snippet": "点击[开始]菜单；进入[设置]中的[控制面板]；点击[键盘]一项，双击它可以设置。如果是BIOS/CMOS中的键盘设置，；在开机时按DEL键或F2键进入BIOS/CMOS，因为不…",
+            "is_relevant": true,
+            "dense_score": 0.6753,
+            "bm25_score": 8.130846,
+            "rrf_score": 0.031281,
+            "rerank_score": 2.4551,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "bf3c1ecc43745fde5c013b2cdf55cc5b",
+            "snippet": "百度经验 > 游戏/数码百度经验:jingyan.baidu.com移动的服务密码是办理业务,登陆网上营业厅的必备的密码,如果忘记了该怎么办呢?由于每个省份的找回方法不一样,下面…",
+            "is_relevant": false,
+            "dense_score": 0.5492,
+            "bm25_score": null,
+            "rrf_score": 0.015152,
+            "rerank_score": -2.041,
+            "sources": [
+              "dense"
+            ]
+          }
+        ],
+        "dense": [
+          {
+            "rank": 1,
+            "id": "cfcaea7638e39f9faa7e04b03f21309e",
+            "snippet": "我们需要下载一个键盘映射工具。储存路径为：全部文件>维护电脑>设置软件（键盘映射工具）第二，软件是不需要进行安装的，点击当前用户——增加。第三，然后点击原值右边的下拉箭头——在弹…",
+            "is_relevant": true,
+            "dense_score": 0.6781,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "cfa777d29e7638ad5f5853d49180e81a",
+            "snippet": "点击[开始]菜单；进入[设置]中的[控制面板]；点击[键盘]一项，双击它可以设置。如果是BIOS/CMOS中的键盘设置，；在开机时按DEL键或F2键进入BIOS/CMOS，因为不…",
+            "is_relevant": true,
+            "dense_score": 0.6753,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "1f5cd27159151228a955ee018e642de8",
+            "snippet": "1,首先打开游戏的客户端。 2,点击右上角的设置按钮。 3,打开设置面板后,找到游戏内里的热键。 4,拖动到下方,点击玩家移动。 5,然后找到里面的攻击移动点击,在快捷键设置2点…",
+            "is_relevant": false,
+            "dense_score": 0.5564,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          }
+        ],
+        "bm25": [
+          {
+            "rank": 1,
+            "id": "77b694a9aa7c83bc33f275b553666937",
+            "snippet": "经验内容仅供参考，如果您需解决具体问题(尤其法律、医学等领域)，建议您详细咨询相关领域专业人士你好，微信号只能更改一次，微信昵称目前是没有限制更改次数的。谢谢微信个人账号昵称修改…",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 9.980361,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "ebd43a926df683bb605639029d31a67a",
+            "snippet": "无线路由器怎么改密码?对于没有设置过家用无线路由器的童鞋来说,第一次设置可能觉得无从下手。或者又不晓得重新设置密码。而其实无线网更换密码非常简单。这里就来为大家演示一下无线路由器…",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 9.899475,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "eb48c12a47f4651e1e3aaeed9739701f",
+            "snippet": "微信号怎么修改，怎么改微信账号，微信账号能改第二次吗？想必现在有很多朋友都曾经遇到过这样的困惑。小编也尝试过修改几个微信号都没能成功；结果有一个是两年前注册的微信号，并且当时是已…",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 9.311901,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "hard_query",
+      "title": "难例：相关文档排名靠后",
+      "query_id": "67afc92873333585742e56f4c05c9caa",
+      "query": "大战神2000元神秘礼包有什么",
+      "category": "duretrieval",
+      "relevant_doc_ids": [
+        "e6a2f6c71bb36a687938c7b612b9f0c0"
+      ],
+      "relevant_docs": [
+        {
+          "id": "e6a2f6c71bb36a687938c7b612b9f0c0",
+          "snippet": "礼包一： 礼包内容：金币*12000、核弹*5、恶魔龙*1 领取方式： 即日起关注微信账号“腾讯手游官方站”，点击“福利中心”，关联“全民飞机大战”即可领取飞机礼包，腾讯手游官方站更多游戏资讯和福利礼包尽在其中! 关注方式：打开微信→通讯…"
+        }
+      ],
+      "diagnosis": "按首个相关文档排名挑选的难例，用于检查检索链路短板。",
+      "first_relevant_rank": {
+        "dense": 1,
+        "bm25": 1,
+        "hybrid_rrf": 1,
+        "hybrid_rrf_rerank": 4
+      },
+      "top_results": {
+        "hybrid_rrf": [
+          {
+            "rank": 1,
+            "id": "e6a2f6c71bb36a687938c7b612b9f0c0",
+            "snippet": "礼包一： 礼包内容：金币*12000、核弹*5、恶魔龙*1 领取方式： 即日起关注微信账号“腾讯手游官方站”，点击“福利中心”，关联“全民飞机大战”即可领取飞机礼包，腾讯手游官方…",
+            "is_relevant": true,
+            "dense_score": 0.5306,
+            "bm25_score": 21.317501,
+            "rrf_score": 0.032787,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "c20e54145c39e15e3e22c44ec73b4989",
+            "snippet": "单人床标准尺寸是180*80厘米的。不过市场上的单人床尺寸有很多种：除了标准180*80厘米的，还有180*120厘米的、200*105厘米的、200*120厘米的等。双人床标准…",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 10.138434,
+            "rrf_score": 0.016129,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "e216ab9b6be5db830fe0db6256e4ab28",
+            "snippet": "天帝如果有90的套装尽量带90的没有85天御还是可以加的独立比较高多白字。冰雪套感觉配上海神套比较好,天域是四属性都加,带上冰雪也没毛病,称号17年的龙之挑战吧最好打了宝珠的",
+            "is_relevant": false,
+            "dense_score": 0.4912,
+            "bm25_score": null,
+            "rrf_score": 0.016129,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          }
+        ],
+        "hybrid_rrf_rerank": [
+          {
+            "rank": 1,
+            "id": "2153b66e34d05f0113beeb0a20d5ecc9",
+            "snippet": "上面有技术指南和咒语的 以前有一本给弄坏了丢了鲁班经",
+            "is_relevant": false,
+            "dense_score": 0.4713,
+            "bm25_score": null,
+            "rrf_score": 0.015385,
+            "rerank_score": -1.6436,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "18e62cdd15281e62fc2abcc0c12a532e",
+            "snippet": "旋飞模式中的旋风机甲关相当于酷跑模式中的超级奖励,通过收集金币达到一定便可进入,只要下方的百分比满就行了。望采纳,谢谢! 不知哩!在车库旁按Ebter键，有个Addons，在里面…",
+            "is_relevant": false,
+            "dense_score": 0.4668,
+            "bm25_score": null,
+            "rrf_score": 0.015152,
+            "rerank_score": -2.3691,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "e216ab9b6be5db830fe0db6256e4ab28",
+            "snippet": "天帝如果有90的套装尽量带90的没有85天御还是可以加的独立比较高多白字。冰雪套感觉配上海神套比较好,天域是四属性都加,带上冰雪也没毛病,称号17年的龙之挑战吧最好打了宝珠的",
+            "is_relevant": false,
+            "dense_score": 0.4912,
+            "bm25_score": null,
+            "rrf_score": 0.016129,
+            "rerank_score": -3.4121,
+            "sources": [
+              "dense"
+            ]
+          }
+        ],
+        "dense": [
+          {
+            "rank": 1,
+            "id": "e6a2f6c71bb36a687938c7b612b9f0c0",
+            "snippet": "礼包一： 礼包内容：金币*12000、核弹*5、恶魔龙*1 领取方式： 即日起关注微信账号“腾讯手游官方站”，点击“福利中心”，关联“全民飞机大战”即可领取飞机礼包，腾讯手游官方…",
+            "is_relevant": true,
+            "dense_score": 0.5306,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "e216ab9b6be5db830fe0db6256e4ab28",
+            "snippet": "天帝如果有90的套装尽量带90的没有85天御还是可以加的独立比较高多白字。冰雪套感觉配上海神套比较好,天域是四属性都加,带上冰雪也没毛病,称号17年的龙之挑战吧最好打了宝珠的",
+            "is_relevant": false,
+            "dense_score": 0.4912,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "06f94a37b1dad89d0d4e7a1955275e4e",
+            "snippet": "1、标记石板:攻击过你的敌人会受到标记,玩家攻击会造成额外伤害。 2、窜天猴:攻击概率召唤飞弹攻击敌人,造成范围眩晕。 3、随机道具并不是骰子,随意放入一个道具即可。 4、火力支…",
+            "is_relevant": false,
+            "dense_score": 0.4805,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          }
+        ],
+        "bm25": [
+          {
+            "rank": 1,
+            "id": "e6a2f6c71bb36a687938c7b612b9f0c0",
+            "snippet": "礼包一： 礼包内容：金币*12000、核弹*5、恶魔龙*1 领取方式： 即日起关注微信账号“腾讯手游官方站”，点击“福利中心”，关联“全民飞机大战”即可领取飞机礼包，腾讯手游官方…",
+            "is_relevant": true,
+            "dense_score": null,
+            "bm25_score": 21.317501,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "c20e54145c39e15e3e22c44ec73b4989",
+            "snippet": "单人床标准尺寸是180*80厘米的。不过市场上的单人床尺寸有很多种：除了标准180*80厘米的，还有180*120厘米的、200*105厘米的、200*120厘米的等。双人床标准…",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 10.138434,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "72e0e815fe5b14c68a1cf8ec174e1834",
+            "snippet": "这里只是说到到年费超级会员8级的变动。年费超级会员6-7级可以创建2个2000人群还没有变动的。其实仔细一对比起来看可以发现 这次变动还是挺大的 。之前会员6级以下不能建立200…",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 9.85734,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "hard_query",
+      "title": "难例：相关文档排名靠后",
+      "query_id": "982a5208d66752a9267b1464a361afb1",
+      "query": "混社会的歌曲",
+      "category": "duretrieval",
+      "relevant_doc_ids": [
+        "60cba6e2e3b04fe68869e37855c68a43",
+        "726116abbfd6e743de3c4cbd245e6115"
+      ],
+      "relevant_docs": [
+        {
+          "id": "60cba6e2e3b04fe68869e37855c68a43",
+          "snippet": "楼主喜欢的不止这几首， 还有一些。 第一首就是李志的《他们》， 这首歌已经被禁了。 但是在LETV上找“演唱会：我爱南京 2009.10.16”会有一个2：52：11的视频， 里面28分14秒开始会有这首歌， 歌词是：有人在哭泣，有人在歌…"
+        },
+        {
+          "id": "726116abbfd6e743de3c4cbd245e6115",
+          "snippet": "MC洪鬼-曾经的王一代枭雄吃喝嫖赌抽浪子心声许冠杰唱的"
+        }
+      ],
+      "diagnosis": "按首个相关文档排名挑选的难例，用于检查检索链路短板。",
+      "first_relevant_rank": {
+        "dense": 1,
+        "bm25": null,
+        "hybrid_rrf": 5,
+        "hybrid_rrf_rerank": 3
+      },
+      "top_results": {
+        "hybrid_rrf": [
+          {
+            "rank": 1,
+            "id": "6816fa5c5d6b40dc897a17b30bd4c610",
+            "snippet": "内容提示: 青春励志奋斗的歌曲推荐 导读:我根据大家的需要整理了一份关于《青春励志奋斗的歌曲推荐》的内容,具体内容:你想过怎样的青春,我们的青春应该像是一首奋斗的青春励志歌曲一样…",
+            "is_relevant": false,
+            "dense_score": 0.4074,
+            "bm25_score": 11.402684,
+            "rrf_score": 0.031099,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "f593490b912ce873ca4c46669708d5de",
+            "snippet": "心酸(Cover:林宥嘉)歌词歌曲名: 心酸(Cover:林宥嘉) 歌手: 刘莫西 所属专辑: 《贰零壹捌》介绍:《心酸(Cover:林宥嘉)》是 刘莫西 演唱的歌曲,该歌曲收录…",
+            "is_relevant": false,
+            "dense_score": 0.4306,
+            "bm25_score": 8.151957,
+            "rrf_score": 0.030798,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "c2b156c8048bcd553ca61d7bb99ea5a6",
+            "snippet": "目测混了哦---来自秒杀华语乐坛所有歌手的未来之星号称铁肾骚烤小王子的全球连锁牛...有点像小匹看到镇楼图我就进来了没听录音。。。不知道那个寂是不是也是c3？c3的张口前舌音本来…",
+            "is_relevant": false,
+            "dense_score": 0.4808,
+            "bm25_score": 6.185171,
+            "rrf_score": 0.03055,
+            "rerank_score": null,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          }
+        ],
+        "hybrid_rrf_rerank": [
+          {
+            "rank": 1,
+            "id": "a6fb66704d1f24c7ccb8fcf26e1d1c54",
+            "snippet": "B.O.B《magic》moumoon《sunshinegirl》这个蛮轻快的 也有节奏DJ DOC《iwanna》《runtoyou》《PartyParty》 这些么算是调节气…",
+            "is_relevant": false,
+            "dense_score": 0.4896,
+            "bm25_score": null,
+            "rrf_score": 0.015873,
+            "rerank_score": -0.4636,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "c2b156c8048bcd553ca61d7bb99ea5a6",
+            "snippet": "目测混了哦---来自秒杀华语乐坛所有歌手的未来之星号称铁肾骚烤小王子的全球连锁牛...有点像小匹看到镇楼图我就进来了没听录音。。。不知道那个寂是不是也是c3？c3的张口前舌音本来…",
+            "is_relevant": false,
+            "dense_score": 0.4808,
+            "bm25_score": 6.185171,
+            "rrf_score": 0.03055,
+            "rerank_score": -0.666,
+            "sources": [
+              "dense",
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "60cba6e2e3b04fe68869e37855c68a43",
+            "snippet": "楼主喜欢的不止这几首， 还有一些。 第一首就是李志的《他们》， 这首歌已经被禁了。 但是在LETV上找“演唱会：我爱南京 2009.10.16”会有一个2：52：11的视频， 里…",
+            "is_relevant": true,
+            "dense_score": 0.4939,
+            "bm25_score": null,
+            "rrf_score": 0.016129,
+            "rerank_score": -0.9614,
+            "sources": [
+              "dense"
+            ]
+          }
+        ],
+        "dense": [
+          {
+            "rank": 1,
+            "id": "726116abbfd6e743de3c4cbd245e6115",
+            "snippet": "MC洪鬼-曾经的王一代枭雄吃喝嫖赌抽浪子心声许冠杰唱的",
+            "is_relevant": true,
+            "dense_score": 0.4965,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "60cba6e2e3b04fe68869e37855c68a43",
+            "snippet": "楼主喜欢的不止这几首， 还有一些。 第一首就是李志的《他们》， 这首歌已经被禁了。 但是在LETV上找“演唱会：我爱南京 2009.10.16”会有一个2：52：11的视频， 里…",
+            "is_relevant": true,
+            "dense_score": 0.4939,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "a6fb66704d1f24c7ccb8fcf26e1d1c54",
+            "snippet": "B.O.B《magic》moumoon《sunshinegirl》这个蛮轻快的 也有节奏DJ DOC《iwanna》《runtoyou》《PartyParty》 这些么算是调节气…",
+            "is_relevant": false,
+            "dense_score": 0.4896,
+            "bm25_score": null,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "dense"
+            ]
+          }
+        ],
+        "bm25": [
+          {
+            "rank": 1,
+            "id": "6816fa5c5d6b40dc897a17b30bd4c610",
+            "snippet": "内容提示: 青春励志奋斗的歌曲推荐 导读:我根据大家的需要整理了一份关于《青春励志奋斗的歌曲推荐》的内容,具体内容:你想过怎样的青春,我们的青春应该像是一首奋斗的青春励志歌曲一样…",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 11.402684,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 2,
+            "id": "e95f4ff726389828e97d72f82eacb0c4",
+            "snippet": "庆典活动现场，如开业仪式，开工奠基，竣工仪式，开盘仪式等，这些仪式开始前，进行中，结束时，都可以播放一些音乐，既能营造一种高雅，温馨的氛围，活跃现场气氛，带动参与人员的高涨气氛，…",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 8.353904,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          },
+          {
+            "rank": 3,
+            "id": "f593490b912ce873ca4c46669708d5de",
+            "snippet": "心酸(Cover:林宥嘉)歌词歌曲名: 心酸(Cover:林宥嘉) 歌手: 刘莫西 所属专辑: 《贰零壹捌》介绍:《心酸(Cover:林宥嘉)》是 刘莫西 演唱的歌曲,该歌曲收录…",
+            "is_relevant": false,
+            "dense_score": null,
+            "bm25_score": 8.151957,
+            "rrf_score": null,
+            "rerank_score": null,
+            "sources": [
+              "bm25"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

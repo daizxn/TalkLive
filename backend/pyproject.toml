@@ -35,4 +35,4 @@ bge = ["FlagEmbedding>=1.3.0"]
 include = ["app*"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "eval/tests"]
